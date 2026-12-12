@@ -29,11 +29,12 @@ wynik ◀── walidacja Zod (+1 ponowna próba) ◀── surowa odpowiedź mo
 - **Walidacja przed wyświetleniem i 1 ponowna próba.** Gdy odpowiedź nie przechodzi walidacji, aplikacja raz ponawia zapytanie, podając ścieżki błędnych pól (np. `dates.3.date`), potem pokazuje komunikat błędu. Pola `fileName`, `pages` i `pagesWithoutText` uzupełnia przeglądarka, nie model.
 - **Ochrona publicznego Workera.** Klucza nie ma, ale endpoint jest publiczny, więc Worker:
   - przyjmuje tylko origin z listy (`ALLOWED_ORIGINS`, CORS także przy błędach);
-  - ma limity żądań: 6 na minutę z jednego IP i 30 na minutę łącznie (binding Rate Limiting);
-  - wymaga `application/json`, sprawdza rozmiar i body (Zod, nieznane pola odrzucane);
+  - ma limity żądań: 6 na minutę z jednego klienta i 30 na minutę łącznie (binding Rate Limiting); klientem jest adres IPv4 albo pula IPv6 /64, żeby nie dało się obejść limitu zmianą adresu;
+  - ma dzienny budżet na klienta (Durable Object `UsageBudget`): szacowany koszt każdego wywołania (ok. 70–670 neuronów) jest rezerwowany przed wywołaniem modelu, maks. 2 500 neuronów dziennie, czyli ok. 15–20 analiz umowy. Bez tego jeden skrypt z podrobionym nagłówkiem `Origin` wyczerpałby dzienny przydział konta (10 000) w ok. 3 minuty;
+  - wymaga `application/json`, przerywa odczyt za dużego body (także bez `Content-Length`), sprawdza body (Zod, nieznane pola odrzucane);
   - ma timeout wywołania modelu (40 s).
 
-  Wyczerpany dzienny limit neuronów zwraca osobny kod `DAILY_LIMIT`. Przy ponownej próbie z przeglądarki przychodzą tylko ścieżki pól sprawdzane wyrażeniem regularnym; wiadomość dla modelu składa Worker, więc do promptu nie trafia swobodny tekst spoza dokumentu.
+  Wyczerpany dzienny limit neuronów zwraca osobny kod `DAILY_LIMIT`. Przy ponownej próbie z przeglądarki przychodzą tylko ścieżki pól istniejących w schemacie (np. `dates.3.date`); wiadomość dla modelu składa Worker, więc do promptu nie trafia swobodny tekst spoza dokumentu.
 
 - **PDF czytany w przeglądarce (pdf.js, ładowany dopiero przy pierwszym pliku).** Plik nie opuszcza przeglądarki, do API trafia tylko tekst. Przed odczytem aplikacja sprawdza rozszerzenie, typ MIME, rozmiar (maks. 10 MB) i nagłówek `%PDF-x.y`. Strony z mniej niż 20 znakami tekstu są oznaczane jako „bez warstwy tekstowej”. Skan bez tekstu nie jest wysyłany do AI. Powtarzane nagłówki i stopki stron (np. „Strona 3 z 12”) zostają tylko przy pierwszym wystąpieniu: mniej tokenów, a tytuł i data z nagłówka nie giną.
 - **Długie dokumenty.** Pomiar pokazał, że czas zależy od długości odpowiedzi, a nie wejścia (60 tys. znaków: 23 s, 190 tys.: 27 s). Dlatego tekst do 180 tys. znaków idzie w jednym wywołaniu. Dłuższy jest dzielony po granicach stron na maks. 3 części po 100 tys. znaków, analizowane równolegle. Listy są scalane w kodzie (bez duplikatów), a podsumowanie całości daje krótkie wywołanie na streszczeniach części. Równoległe wywołania Workers AI są częściowo kolejkowane, więc taka analiza trwa ok. 40–50 s. Dokument powyżej ok. 300 tys. znaków jest odrzucany z komunikatem.
@@ -93,8 +94,8 @@ worker/src/       Worker: CORS, limity, walidacja żądania, prompt, wywołanie 
 ## Znane ograniczenia
 
 - **CORS nie chroni przed klientami spoza przeglądarki.** Ktoś może wysłać żądanie z podrobionym nagłówkiem `Origin` (np. curlem). Przed nadużyciem chronią wtedy limity żądań i twardy dzienny limit darmowych neuronów, który nie generuje kosztów. Dozwolony origin `https://zlenczyk.github.io` jest wspólny dla wszystkich stron GitHub Pages tego konta.
-- **Limity żądań są przybliżone:** Cloudflare liczy je osobno w każdej lokalizacji i z opóźnieniem.
-- **Dzienny limit:** 10 000 neuronów to ok. 90 analiz 12-stronicowej umowy dziennie. Po wyczerpaniu aplikacja pokazuje komunikat, a limit odnawia się o 00:00 UTC.
+- **Limity żądań są przybliżone:** Cloudflare liczy je osobno w każdej lokalizacji i z opóźnieniem. Budżet dzienny na klienta chroni przed jednym atakującym, ale nie przed wieloma adresami naraz (np. botnet); pełną ochronę dałaby dopiero weryfikacja człowieka (Cloudflare Turnstile), czego demo nie ma.
+- **Dzienny limit:** 10 000 neuronów to ok. 90 analiz 12-stronicowej umowy dziennie. Jeden klient (IP albo pula IPv6 /64) może zużyć maks. 2 500 szacowanych neuronów dziennie (ok. 15–20 analiz umowy, 2 bardzo długie dokumenty). Po wyczerpaniu aplikacja pokazuje komunikat, a limit odnawia się o 00:00 UTC.
 - **Czas odpowiedzi:** typowo 10–30 s, ale czas Workers AI się waha. Ponowna próba po błędnej odpowiedzi albo dokument dłuższy niż 180 tys. znaków (analiza w częściach, ok. 40–50 s) mogą przekroczyć 30 s. Dokumenty powyżej ok. 300 tys. znaków są odrzucane.
 - **Prompt injection:** treść dokumentu jest oddzielona od instrukcji, model ma zakaz wykonywania poleceń z dokumentu, wynik przechodzi walidację schematem, a UI pokazuje go jako tekst. Model może jednak ulec dobrze ukrytej instrukcji, a `warnings` to ocena modelu, nie gwarancja.
 - **Listy mają limity** (np. 15 kwot, 12 dat, 10 słów kluczowych). W bardzo długich dokumentach nie wszystkie wartości trafią do wyniku.
