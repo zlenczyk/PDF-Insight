@@ -31,7 +31,7 @@ export function FileDropzone({ onFile, disabled = false }: Props) {
       <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled}>
         Wybierz plik PDF
       </button>
-      <p className="hint">Maks. 10 MB. Tekst z pliku trafia do analizy AI.</p>
+      <p className="hint">Tylko pliki PDF, maks. 10 MB.</p>
       <input
         ref={inputRef}
         type="file"

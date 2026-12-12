@@ -1,24 +1,26 @@
 import { useState } from 'react';
+import { requestAnalysis } from './api/client';
 import { FileDropzone } from './components/FileDropzone';
+import { JsonPreview } from './components/JsonPreview';
+import { PageNotice } from './components/PageNotice';
+import { ResultView } from './components/ResultView';
 import { analyzeDocument } from './lib/analyze';
 import { AppError } from './lib/errors';
 import { extractText } from './lib/extractText';
-import { errorMessage } from './lib/messages';
+import { errorMessage, isRetryable } from './lib/messages';
 import type { AnalysisResult } from './lib/schema';
 import { validateFile } from './lib/validateFile';
-import { requestAnalysis } from './api/client';
 
 type State =
   | { kind: 'idle' }
   | { kind: 'working'; step: string }
-  | { kind: 'done'; result: AnalysisResult; ms: number }
-  | { kind: 'error'; message: string };
+  | { kind: 'done'; result: AnalysisResult; seconds: number }
+  /** retryFile: plik do ponowienia bez ponownego wyboru (null, gdy ponawianie nie ma sensu). */
+  | { kind: 'error'; message: string; retryFile: File | null };
 
-/** M4: walidacja pliku → tekst → analiza z walidacją Zod → wynik JSON. Pełny UI w M5. */
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
-
-  async function handleFile(file: File) {
+  async function analyze(file: File) {
     const started = performance.now();
     try {
       setState({ kind: 'working', step: 'Sprawdzam plik…' });
@@ -36,27 +38,74 @@ export default function App() {
               kind: 'working',
               step:
                 attempt === 1
-                  ? 'Analizuję dokument… (to może potrwać do 30 s)'
-                  : 'Poprawiam odpowiedź AI (próba 2 z 2)…',
+                  ? 'Analizuję dokument z pomocą AI…'
+                  : 'Odpowiedź AI była niepoprawna. Ponawiam analizę (próba 2 z 2)…',
             }),
         },
       );
-      setState({ kind: 'done', result, ms: Math.round(performance.now() - started) });
+      setState({ kind: 'done', result, seconds: (performance.now() - started) / 1000 });
     } catch (e) {
-      setState({ kind: 'error', message: errorMessage(e) });
+      setState({
+        kind: 'error',
+        message: errorMessage(e),
+        retryFile: isRetryable(e) ? file : null,
+      });
     }
   }
 
+  const busy = state.kind === 'working';
+
   return (
     <main className="app">
-      <h1>PDF Insight</h1>
-      <FileDropzone onFile={handleFile} disabled={state.kind === 'working'} />
-      {state.kind === 'working' && <p role="status">{state.step}</p>}
-      {state.kind === 'error' && <p role="alert">{state.message}</p>}
+      <header>
+        <h1>PDF Insight</h1>
+        <p className="lead">
+          Wgraj PDF (umowę, fakturę, ofertę, raport), a dostaniesz krótkie podsumowanie i dane w
+          formacie JSON.
+        </p>
+      </header>
+
+      <FileDropzone onFile={analyze} disabled={busy} />
+      <p className="hint">
+        Plik jest czytany w przeglądarce. Do analizy trafia tylko wyodrębniony tekst: jest wysyłany
+        do modelu AI w Cloudflare Workers AI i nie jest zapisywany na serwerze.
+      </p>
+
+      <div aria-live="polite">
+        {state.kind === 'working' && (
+          <p className="status" role="status">
+            <span className="spinner" aria-hidden="true" />
+            {state.step}
+            <span className="muted"> Zwykle trwa to 10–30 s.</span>
+          </p>
+        )}
+        {state.kind === 'done' && (
+          <p className="status" role="status">
+            Gotowe w {state.seconds.toFixed(1)} s.
+          </p>
+        )}
+      </div>
+
+      {state.kind === 'error' && (
+        <div className="error" role="alert">
+          <p>{state.message}</p>
+          {state.retryFile && (
+            <button type="button" onClick={() => state.retryFile && analyze(state.retryFile)}>
+              Spróbuj ponownie
+            </button>
+          )}
+        </div>
+      )}
+
+      {state.kind === 'idle' && (
+        <p className="empty">Nie wybrano jeszcze pliku. Wynik analizy pojawi się tutaj.</p>
+      )}
+
       {state.kind === 'done' && (
         <>
-          <p role="status">Gotowe w {(state.ms / 1000).toFixed(1)} s.</p>
-          <pre className="json">{JSON.stringify(state.result, null, 2)}</pre>
+          <PageNotice pages={state.result.document.pagesWithoutText} />
+          <ResultView result={state.result} />
+          <JsonPreview result={state.result} />
         </>
       )}
     </main>
