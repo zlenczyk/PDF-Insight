@@ -58,3 +58,8 @@ Dziennik uzupełniany po każdym etapie.
 - **Założenie z planu się nie potwierdziło.** Plan zakładał dzielenie powyżej ok. 150 tys. znaków, bo dłuższe wejście miało wydłużać odpowiedź. Pomiar: 60 tys. znaków to 23 s, 120 tys. to 19 s, 190 tys. to 27 s, czyli długość wejścia prawie nie ma znaczenia. Jedno wywołanie obsługuje więc cały dopuszczalny tekst Workera, a podział jest tylko ścieżką zapasową.
 - **Równoległe części przekraczały timeout.** Trzy części po ok. 180 tys. znaków zakończyły się błędem `AI_TIMEOUT` (40 s). Pomiar 4 części po 100 tys.: odpowiedzi po 16, 28, 30 i 38 s, bo Workers AI częściowo kolejkuje równoległe wywołania. Poprawka: części po 100 tys. znaków i maks. 3 części (zapas w timeoucie i w limicie 6 żądań na minutę).
 - **Scalanie bez zmian w Workerze.** Zamiast osobnych promptów `chunk`/`merge` z planu podsumowanie całości robi ten sam tryb analizy, uruchomiony na streszczeniach części; listy scala deterministyczny kod.
+
+### M8: OCR
+
+- **Parametr `use` uznany za hook React.** Funkcja pomocnicza `withPdf(file, use)` złamała regułę `react-hooks/rules-of-hooks` (`use` to nazwa hooka w React 19). Poprawka: zmiana nazwy na `read`.
+- **Test OCR bez przeglądarki.** Strony renderowane przez pdf.js w Node (`@napi-rs/canvas`) i rozpoznawane tesseract.js, potem analiza przez lokalnego Workera: skan faktury i strona 11 umowy dały poprawne kwoty i daty. Samo działanie w przeglądarce (canvas, pobieranie z CDN) wymaga ręcznego sprawdzenia.
