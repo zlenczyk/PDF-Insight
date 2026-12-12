@@ -1,5 +1,5 @@
 /** A page with fewer non-whitespace characters is treated as having no text layer. */
-export const MIN_PAGE_CHARS = 20;
+const MIN_PAGE_CHARS = 20;
 /** Lines at the top and bottom of a page checked as a possible header or footer. */
 const EDGE_LINES = 2;
 /** Shorter documents have too few pages to tell repeated headers from content. */
@@ -54,7 +54,7 @@ export function stripRepeatedLines(pages: string[]): string[] {
   });
 }
 
-export interface DocumentText {
+interface DocumentText {
   /** Page markers: [page N], [page N - OCR] or [page N - no text layer]. */
   text: string;
   pages: number;

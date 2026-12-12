@@ -26,9 +26,9 @@ export interface DocumentInput {
   pagesWithoutText: number[];
 }
 
-export type Progress = { kind: 'retry' } | { kind: 'parts'; total: number } | { kind: 'merge' };
+type Progress = { kind: 'retry' } | { kind: 'parts'; total: number } | { kind: 'merge' };
 
-export interface AnalyzeDeps {
+interface AnalyzeDeps {
   request: (text: string, retryFields?: string[]) => Promise<string>;
   onProgress?: (progress: Progress) => void;
 }

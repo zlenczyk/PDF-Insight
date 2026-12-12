@@ -3,7 +3,7 @@ import { countSentences } from './sentences';
 
 const isoDate = z.iso.date();
 
-export const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
+const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
 
 /**
  * Lenient summary length check: the brief asks for 3–5 sentences, which the prompt enforces.

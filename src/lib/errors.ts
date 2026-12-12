@@ -9,7 +9,7 @@ export class AppError extends Error {
   }
 }
 
-export type AppErrorCode =
+type AppErrorCode =
   | 'FILE_EMPTY'
   | 'FILE_TOO_LARGE'
   | 'FILE_NOT_PDF'

@@ -28,7 +28,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   return headers;
 }
 
-export type BodyResult =
+type BodyResult =
   | { ok: true; body: AnalyzeRequest }
   | { ok: false; code: 'BAD_REQUEST' | 'PAYLOAD_TOO_LARGE'; message: string };
 

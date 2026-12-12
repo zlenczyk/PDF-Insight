@@ -1,6 +1,6 @@
 import { ModelOutputSchema, type ModelOutput } from './schema';
 
-export type ParseResult =
+type ParseResult =
   | { ok: true; data: ModelOutput }
   | {
       ok: false;
