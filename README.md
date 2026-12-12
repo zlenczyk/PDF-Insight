@@ -2,6 +2,23 @@
 
 Aplikacja webowa, która wczytuje plik PDF, tworzy krótkie podsumowanie i zamienia treść w uporządkowane dane JSON.
 
-- Demo: https://zlenczyk.github.io/PDF-Insight/
+**Demo:** https://zlenczyk.github.io/PDF-Insight/
 
-Pełna dokumentacja (architektura, decyzje, uruchomienie, ograniczenia) pojawi się w kolejnych krokach.
+> README jest uzupełniane po każdym etapie. Pełna wersja (zrzut ekranu, uruchomienie lokalne, znane ograniczenia) pojawi się na końcu.
+
+## Jak to działa
+
+```
+Przeglądarka (React, GitHub Pages)            Cloudflare Worker                 Workers AI
+PDF → pdf.js → tekst ze znacznikami stron ──▶  CORS, limity, prompt, schemat ──▶  Gemma 4 26B
+wynik ◀── walidacja Zod (+1 ponowna próba) ◀── surowa odpowiedź modelu      ◀──  JSON wg schematu
+```
+
+## Decyzje
+
+- **Workers AI przez binding zamiast zewnętrznego API.** Nie ma klucza API, który mógłby trafić do frontendu albo historii gita. Cloudflare nie używa danych do trenowania modeli. Darmowy przydział (10 000 neuronów dziennie) wystarcza na ok. 90 analiz 12-stronicowej umowy, a po wyczerpaniu API zwraca błąd, nie rachunek.
+- **Model `@cf/google/gemma-4-26b-a4b-it`** wybrany po pomiarach (Gemma vs Llama 3.3 70B, po 3 powtórzenia na plik): Gemma przeszła wszystkie sprawdzenia, Llama pomijała większość kwot i dat z dłuższego dokumentu. Rozumowanie modelu jest wyłączone (`enable_thinking: false`), bo z nim analiza trwała ponad 90 s.
+- **Jeden schemat Zod** (`src/lib/schema.ts`) jest źródłem typów, walidacji i JSON Schema przekazywanego modelowi (`response_format: json_schema`, dekodowanie ograniczone schematem). Z JSON Schema usuwane jest `format` obok `pattern`, bo silnik Workers AI nie przyjmuje obu naraz.
+- **Walidacja przed wyświetleniem i 1 ponowna próba.** Gdy odpowiedź nie przechodzi walidacji, aplikacja raz ponawia zapytanie z listą błędów Zod, potem pokazuje komunikat błędu. Pola `fileName`, `pages` i `pagesWithoutText` uzupełnia przeglądarka, nie model.
+- **Pola dodatkowe** (brief pozwala dodawać pola): `warnings` (fragmenty dokumentu wyglądające na instrukcje dla AI) i `document.pagesWithoutText` (strony bez warstwy tekstowej).
+- **Czas odpowiedzi.** Czas zależy głównie od długości odpowiedzi modelu. Dlatego model zwraca zwarty JSON, listy mają górne limity (np. maks. 15 kwot i 12 dat, wybierane według ważności), a konteksty są krótkie. Nadmiarowe pozycje kod przycina przed walidacją, więc nie powodują odrzucenia odpowiedzi. Na 12-stronicowej umowie skróciło to czas z 26–49 s do 11–29 s.

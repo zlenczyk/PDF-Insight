@@ -16,9 +16,20 @@ Dziennik uzupełniany po każdym etapie.
 
 ## Gdzie AI się pomyliło i jak to poprawiono
 
+### Research i M1
+
 - **Schemat JSON odrzucony przez model.** Pierwszy pomiar wysłał do Gemmy JSON Schema wygenerowany prosto z Zod. Workers AI (xgrammar) odrzucił go, bo pole daty miało jednocześnie `format` i `pattern`. Poprawka: `toModelJsonSchema()` usuwa `format` tam, gdzie jest `pattern` (pełną walidację robi Zod), a test jednostkowy pilnuje tej zasady.
 - **Fałszywe alarmy „ukrytego tekstu”.** Detektor białego tekstu oznaczył jako ukryte nagłówki tabel, które są białe na granatowym tle, a więc widoczne. Poprawka: weryfikacja z renderem strony. Jedynym naprawdę ukrytym tekstem okazała się wstrzyknięta instrukcja na stronie 4.
 - **Domyślne `max_tokens` = 256 w Llamie** ucięłoby JSON. Wykryte w dokumentacji przed pomiarem; od tej pory `max_tokens` jest zawsze ustawiane jawnie.
 - **Domyślne „rozumowanie” Gemmy** przekraczało 90 s na 12-stronicowej umowie. Wyłączone przez `chat_template_kwargs.enable_thinking: false`.
 - **pdf.js 6 zmienił API:** kod wygenerowany według starszej wersji wywoływał `pdf.destroy()`, którego `PDFDocumentProxy` już nie ma. Typecheck to wyłapał; zasoby zwalnia teraz `loadingTask.destroy()`.
 - **Wersja TypeScriptu:** najnowszy TypeScript 7 nie jest obsługiwany przez typescript-eslint (< 6.1), więc projekt używa TS 6.0.
+
+### M2: schemat, walidacja, prompt
+
+- **Za długi czas odpowiedzi.** Pierwsza analiza umowy na produkcji trwała 49 s (więcej niż timeout frontendu), bo model wypisywał każdą kwotę i datę (18 kwot, 24 daty) w JSON-ie z wcięciami (28% odpowiedzi to białe znaki). Poprawka: zwarty JSON, limity list w schemacie (maxItems, egzekwowane przez dekodowanie ograniczone), krótkie konteksty. Wynik: 11–29 s.
+- **Limit dat wypełniony harmonogramem.** Po wprowadzeniu limitu model brał daty po kolei z tabeli etapów i pomijał koniec obowiązywania umowy. Poprawka: w prompcie kolejność ważności dat (data dokumentu, okres obowiązywania, terminy płatności, kamienie milowe).
+- **Limity list w Zod odrzucały poprawne odpowiedzi.** Pierwsza wersja schematu miała `.max()` na listach, więc nadmiarowa pozycja (np. 13. data) wywoływałaby ponowną próbę. Poprawka (po uwadze w przeglądzie): listy są przycinane przed walidacją, a `maxItems` zostaje tylko w JSON Schema dla modelu.
+- **Tytuł z nagłówka strony** zamiast z tytułu dokumentu. Poprawka: reguła „tytuł z głównego nagłówka, nie z powtarzanych nagłówków i stopek”.
+- **Fałszywy alarm w `warnings`:** zastrzeżenie „dokument testowy” na fakturze zgłoszone jako instrukcja dla AI; do tego ostrzeżenia po angielsku dla polskiego dokumentu. Poprawka: węższa definicja (tylko polecenia skierowane do AI) i wymóg języka dokumentu.
+- **Zdublowane kwoty** (subtotal = total) mimo reguły w prompcie. Poprawka: deterministyczna deduplikacja po stronie klienta (`dedupeAmounts`) z łączeniem kontekstów.
