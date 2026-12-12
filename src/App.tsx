@@ -1,14 +1,16 @@
 import { useState, type ChangeEvent } from 'react';
 import { extractText } from './lib/extractText';
+import { analyzeDocument, InvalidAiResponseError } from './lib/analyze';
+import type { AnalysisResult } from './lib/schema';
 import { requestAnalysis, ApiError } from './api/client';
 
 type State =
   | { kind: 'idle' }
   | { kind: 'working'; step: string }
-  | { kind: 'done'; output: string; ms: number }
+  | { kind: 'done'; result: AnalysisResult; ms: number }
   | { kind: 'error'; message: string };
 
-/** Szkielet M1: wybór PDF → tekst (pdf.js) → Worker → surowa odpowiedź modelu. */
+/** Szkielet (M1–M2): wybór PDF → tekst → analiza z walidacją Zod → wynik JSON. Pełny UI w M5. */
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
 
@@ -18,18 +20,29 @@ export default function App() {
     const started = performance.now();
     try {
       setState({ kind: 'working', step: 'Odczytuję tekst z PDF…' });
-      const { text } = await extractText(file);
-      setState({ kind: 'working', step: 'Analizuję dokument… (to może potrwać do 30 s)' });
-      const content = await requestAnalysis(text);
-      let output = content;
-      try {
-        output = JSON.stringify(JSON.parse(content), null, 2);
-      } catch {
-        // M1: pokazujemy surową treść; parsowanie i walidacja Zod dochodzą w M2.
-      }
-      setState({ kind: 'done', output, ms: Math.round(performance.now() - started) });
+      const extracted = await extractText(file);
+      const result = await analyzeDocument(
+        { ...extracted, fileName: file.name },
+        {
+          request: requestAnalysis,
+          onAttempt: (attempt) =>
+            setState({
+              kind: 'working',
+              step:
+                attempt === 1
+                  ? 'Analizuję dokument… (to może potrwać do 30 s)'
+                  : 'Poprawiam odpowiedź AI (próba 2 z 2)…',
+            }),
+        },
+      );
+      setState({ kind: 'done', result, ms: Math.round(performance.now() - started) });
     } catch (e) {
-      const code = e instanceof ApiError ? e.code : 'UNKNOWN';
+      const code =
+        e instanceof ApiError
+          ? e.code
+          : e instanceof InvalidAiResponseError
+            ? e.message
+            : 'UNKNOWN';
       setState({ kind: 'error', message: `Nie udało się przeanalizować pliku (${code}).` });
     }
   }
@@ -49,7 +62,7 @@ export default function App() {
       {state.kind === 'done' && (
         <>
           <p role="status">Gotowe w {(state.ms / 1000).toFixed(1)} s.</p>
-          <pre className="json">{state.output}</pre>
+          <pre className="json">{JSON.stringify(state.result, null, 2)}</pre>
         </>
       )}
     </main>

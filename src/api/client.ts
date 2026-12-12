@@ -15,8 +15,11 @@ export class ApiError extends Error {
   }
 }
 
-/** Wysyła tekst dokumentu do Workera i zwraca surową treść odpowiedzi modelu. */
-export async function requestAnalysis(text: string): Promise<string> {
+/**
+ * Wysyła tekst dokumentu do Workera i zwraca surową treść odpowiedzi modelu.
+ * `retryErrors` to błędy walidacji poprzedniej odpowiedzi (ponowna próba).
+ */
+export async function requestAnalysis(text: string, retryErrors?: string[]): Promise<string> {
   if (!API_URL) throw new ApiError('CONFIG', 0);
 
   let response: Response;
@@ -24,7 +27,7 @@ export async function requestAnalysis(text: string): Promise<string> {
     response = await fetch(`${API_URL.replace(/\/$/, '')}/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(retryErrors?.length ? { text, retryErrors } : { text }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (e) {
