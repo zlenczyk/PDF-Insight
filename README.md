@@ -20,6 +20,7 @@ wynik ◀── walidacja Zod (+1 ponowna próba) ◀── surowa odpowiedź mo
 - Widok wyniku: podsumowanie, punkty, organizacje i osoby, tabela kwot, daty, słowa kluczowe, ostrzeżenia o instrukcjach dla AI ukrytych w dokumencie, informacja o stronach bez tekstu.
 - Podgląd JSON i pobranie pliku `<nazwa>.insight.json`.
 - Stany: postęp (z informacją o ponownej próbie), błąd z przyciskiem „Spróbuj ponownie” bez ponownego wyboru pliku, stan pusty. Komunikaty po polsku.
+- Historia 10 ostatnich analiz w `localStorage` (tylko w tej przeglądarce): otwieranie, usuwanie wpisu, czyszczenie. Przy odczycie każdy wpis jest walidowany schematem; uszkodzone są pomijane, a przy braku miejsca usuwane są najstarsze.
 - Układ od 360 px, obsługa klawiaturą, widoczny focus. Treść z modelu jest renderowana jako tekst (bez `dangerouslySetInnerHTML`).
 
 ## Decyzje

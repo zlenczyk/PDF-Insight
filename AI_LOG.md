@@ -47,3 +47,8 @@ Dziennik uzupełniany po każdym etapie.
 ### M5: widok wyników i stany UI
 
 - **Ref czytany w renderze.** Pierwsza wersja przycisku „Spróbuj ponownie” trzymała ostatni plik w `useRef` i sprawdzała go w JSX. Wyłapała to reguła ESLint z React Compiler (`react-hooks`). Poprawka: plik do ponowienia jest częścią stanu błędu.
+
+### M6: historia
+
+- **Dostęp do `localStorage` może rzucić wyjątek** (np. przy zablokowanych danych witryn), zanim kod wejdzie w `try`, bo domyślny parametr `store = localStorage` jest liczony przy wywołaniu. Wyłapane w przeglądzie kodu przed commitem. Poprawka: `browserStore()` z zapasową pustą pamięcią.
+- **Niestabilne testy lokalnie:** pojedyncze uruchomienia Vitest tuż po zapisie plików kończyły się błędem `Cannot read properties of undefined (reading 'config')` we wszystkich plikach. Kolejne uruchomienia przechodzą, a w CI błąd nie występuje. Najpewniej to wyścig z równolegle działającym procesem (np. rozszerzeniem edytora); kod nie był zmieniany.
