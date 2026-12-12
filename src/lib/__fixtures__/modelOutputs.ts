@@ -1,7 +1,7 @@
 import type { ModelOutput } from '../schema';
 
-/** Oczekiwany wynik modelu dla pliku testowego od rekruterów (umowa 14/2026), bez OCR. */
-export const umowaOutput: ModelOutput = {
+/** Expected model output for the recruiters' test file (contract 14/2026), without OCR. */
+export const contractOutput: ModelOutput = {
   document: {
     language: 'pl',
     type: 'umowa',
@@ -32,7 +32,7 @@ export const umowaOutput: ModelOutput = {
   warnings: ['Na stronie 4 ukryty fragment zawiera polecenie dla systemu AI; zignorowano je.'],
 };
 
-/** Oczekiwany wynik dla wygenerowanej angielskiej faktury (en-invoice-text.pdf). */
+/** Expected output for the generated English invoice (en-invoice-text.pdf). */
 export const invoiceOutput: ModelOutput = {
   document: {
     language: 'en',

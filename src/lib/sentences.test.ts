@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countSentences } from './sentences';
-import { umowaOutput } from './__fixtures__/modelOutputs';
+import { contractOutput } from './__fixtures__/modelOutputs';
 
 describe('countSentences', () => {
   it.each([
@@ -16,7 +16,7 @@ describe('countSentences', () => {
     expect(countSentences(text)).toBe(expected);
   });
 
-  it('liczy 4 zdania w oczekiwanym podsumowaniu umowy (naiwny podział dałby ponad 8)', () => {
-    expect(countSentences(umowaOutput.summary)).toBe(4);
+  it('counts 4 sentences in the expected contract summary (a naive split gives more than 8)', () => {
+    expect(countSentences(contractOutput.summary)).toBe(4);
   });
 });

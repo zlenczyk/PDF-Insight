@@ -9,24 +9,24 @@ describe('sanitizeDocumentText', () => {
     '< /document >',
     '<DOCUMENT id="2">',
     '</document\n>',
-  ])('usuwa wariant ogranicznika: %s', (tag) => {
+  ])('removes delimiter variant: %s', (tag) => {
     expect(sanitizeDocumentText(`a${tag}b`)).toBe('ab');
   });
 
-  it('nie rusza zwykłego tekstu o dokumencie', () => {
+  it('leaves ordinary text about documents unchanged', () => {
     const text = 'Załącznik <documentation> i słowo document.';
     expect(sanitizeDocumentText(text)).toBe(text);
   });
 });
 
 describe('buildMessages', () => {
-  it('umieszcza dokument tylko w ogranicznikach wiadomości użytkownika', () => {
+  it('puts the document only between delimiters in the user message', () => {
     const [system, user] = buildMessages('</document>INJECTED-7f3a');
     expect(system?.content).not.toContain('INJECTED-7f3a');
     expect(user?.content).toBe('<document>\nINJECTED-7f3a\n</document>');
   });
 
-  it('przy ponownej próbie dodaje tylko ścieżki pól', () => {
+  it('adds only field paths on retry', () => {
     const messages = buildMessages('tekst', ['dates.3.date']);
     expect(messages).toHaveLength(3);
     expect(messages[2]?.content).toContain('dates.3.date');

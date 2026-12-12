@@ -19,12 +19,12 @@ describe('errorMessage', () => {
 });
 
 describe('isRetryable', () => {
-  it('nie proponuje ponowienia dla złego pliku i dziennego limitu', () => {
+  it('offers no retry for a bad file or the daily limit', () => {
     expect(isRetryable(new AppError('PDF_PASSWORD'))).toBe(false);
     expect(isRetryable(new ApiError('DAILY_LIMIT', 429))).toBe(false);
   });
 
-  it('proponuje ponowienie po błędzie sieci, timeoucie i błędzie AI', () => {
+  it('offers a retry after network, timeout and AI errors', () => {
     expect(isRetryable(new ApiError('NETWORK', 0))).toBe(true);
     expect(isRetryable(new ApiError('AI_TIMEOUT', 504))).toBe(true);
     expect(isRetryable(new InvalidAiResponseError([]))).toBe(true);

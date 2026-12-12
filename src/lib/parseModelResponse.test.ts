@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { parseModelResponse } from './parseModelResponse';
-import { umowaOutput } from './__fixtures__/modelOutputs';
+import { contractOutput } from './__fixtures__/modelOutputs';
 
-const valid = JSON.stringify(umowaOutput);
+const valid = JSON.stringify(contractOutput);
 
 describe('parseModelResponse', () => {
-  it('parsuje poprawny JSON', () => {
+  it('parses valid JSON', () => {
     const result = parseModelResponse(valid);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.document.type).toBe('umowa');
@@ -14,12 +14,12 @@ describe('parseModelResponse', () => {
   it.each([
     ['```json … ```', '```json\n' + valid + '\n```'],
     ['``` … ```', '```\n' + valid + '\n```'],
-    ['białe znaki wokół', `\n  ${valid}  \n`],
-  ])('zdejmuje opakowanie: %s', (_, content) => {
+    ['surrounding whitespace', `\n  ${valid}  \n`],
+  ])('unwraps: %s', (_, content) => {
     expect(parseModelResponse(content).ok).toBe(true);
   });
 
-  it('zwraca błąd przy niepoprawnym JSON', () => {
+  it('returns an error for invalid JSON', () => {
     const result = parseModelResponse('{"document": ');
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -28,9 +28,9 @@ describe('parseModelResponse', () => {
     }
   });
 
-  it('zwraca błędy Zod ze ścieżką pola', () => {
+  it('returns Zod errors with the field path', () => {
     const bad = {
-      ...umowaOutput,
+      ...contractOutput,
       amounts: [{ value: '184 500,00', currency: 'zł', context: 'x' }],
     };
     const result = parseModelResponse(JSON.stringify(bad));
@@ -46,7 +46,7 @@ describe('parseModelResponse', () => {
     }
   });
 
-  it('zwraca błąd dla tablicy zamiast obiektu', () => {
+  it('returns an error for an array instead of an object', () => {
     expect(parseModelResponse('[]').ok).toBe(false);
   });
 });
