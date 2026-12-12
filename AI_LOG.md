@@ -52,3 +52,9 @@ Dziennik uzupełniany po każdym etapie.
 
 - **Dostęp do `localStorage` może rzucić wyjątek** (np. przy zablokowanych danych witryn), zanim kod wejdzie w `try`, bo domyślny parametr `store = localStorage` jest liczony przy wywołaniu. Wyłapane w przeglądzie kodu przed commitem. Poprawka: `browserStore()` z zapasową pustą pamięcią.
 - **Niestabilne testy lokalnie:** pojedyncze uruchomienia Vitest tuż po zapisie plików kończyły się błędem `Cannot read properties of undefined (reading 'config')` we wszystkich plikach. Kolejne uruchomienia przechodzą, a w CI błąd nie występuje. Najpewniej to wyścig z równolegle działającym procesem (np. rozszerzeniem edytora); kod nie był zmieniany.
+
+### M7: długie dokumenty
+
+- **Założenie z planu się nie potwierdziło.** Plan zakładał dzielenie powyżej ok. 150 tys. znaków, bo dłuższe wejście miało wydłużać odpowiedź. Pomiar: 60 tys. znaków to 23 s, 120 tys. to 19 s, 190 tys. to 27 s, czyli długość wejścia prawie nie ma znaczenia. Jedno wywołanie obsługuje więc cały dopuszczalny tekst Workera, a podział jest tylko ścieżką zapasową.
+- **Równoległe części przekraczały timeout.** Trzy części po ok. 180 tys. znaków zakończyły się błędem `AI_TIMEOUT` (40 s). Pomiar 4 części po 100 tys.: odpowiedzi po 16, 28, 30 i 38 s, bo Workers AI częściowo kolejkuje równoległe wywołania. Poprawka: części po 100 tys. znaków i maks. 3 części (zapas w timeoucie i w limicie 6 żądań na minutę).
+- **Scalanie bez zmian w Workerze.** Zamiast osobnych promptów `chunk`/`merge` z planu podsumowanie całości robi ten sam tryb analizy, uruchomiony na streszczeniach części; listy scala deterministyczny kod.
