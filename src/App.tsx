@@ -33,17 +33,20 @@ export default function App() {
       const extracted = await extractText(file);
       // Skan bez warstwy tekstowej: nie wysyłamy pustego dokumentu do AI.
       if (extracted.pagesWithoutText.length === extracted.pages) throw new AppError('PDF_NO_TEXT');
+      setState({ kind: 'working', step: 'Analizuję dokument z pomocą AI…' });
       const result = await analyzeDocument(
         { ...extracted, fileName: file.name },
         {
           request: requestAnalysis,
-          onAttempt: (attempt) =>
+          onProgress: (progress) =>
             setState({
               kind: 'working',
               step:
-                attempt === 1
-                  ? 'Analizuję dokument z pomocą AI…'
-                  : 'Odpowiedź AI była niepoprawna. Ponawiam analizę (próba 2 z 2)…',
+                progress.kind === 'retry'
+                  ? 'Odpowiedź AI była niepoprawna. Ponawiam analizę (próba 2 z 2)…'
+                  : progress.kind === 'parts'
+                    ? `Długi dokument: analizuję ${progress.total} części równolegle…`
+                    : 'Łączę wyniki części w jedno podsumowanie…',
             }),
         },
       );

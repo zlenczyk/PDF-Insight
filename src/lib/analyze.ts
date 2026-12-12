@@ -1,3 +1,12 @@
+import {
+  buildOverviewText,
+  MAX_CHUNKS,
+  mergeOutputs,
+  SINGLE_CALL_MAX_CHARS,
+  splitIntoChunks,
+  withPartHeader,
+} from './chunking';
+import { AppError } from './errors';
 import { parseModelResponse } from './parseModelResponse';
 import {
   FIELD_PATH,
@@ -17,11 +26,13 @@ export interface DocumentInput {
   pagesWithoutText: number[];
 }
 
+export type Progress = { kind: 'retry' } | { kind: 'parts'; total: number } | { kind: 'merge' };
+
 export interface AnalyzeDeps {
   /** Wysyła tekst (i ewentualnie ścieżki błędnych pól z poprzedniej próby), zwraca treść od modelu. */
   request: (text: string, retryFields?: string[]) => Promise<string>;
-  /** Wywoływane przed każdą próbą (1, 2) — do komunikatu postępu. */
-  onAttempt?: (attempt: number) => void;
+  /** Zmiana etapu (ponowna próba, analiza w częściach, scalanie), do komunikatu postępu. */
+  onProgress?: (progress: Progress) => void;
 }
 
 /**
@@ -55,38 +66,55 @@ export class InvalidAiResponseError extends Error {
 }
 
 /**
- * Wywołuje analizę, waliduje odpowiedź schematem i przy błędzie raz ponawia,
- * dołączając ścieżki błędnych pól. Pola, które zna tylko klient, uzupełnia sam.
+ * Jedno zapytanie do modelu z walidacją schematem. Przy błędzie walidacji raz ponawia,
+ * odsyłając ścieżki błędnych pól. Błędy sieci/API nie są ponawiane (przycisk w UI).
  */
+async function requestValidated(text: string, deps: AnalyzeDeps): Promise<ModelOutput> {
+  let retryFields: string[] | undefined;
+  for (let attempt = 1; ; attempt++) {
+    const parsed = parseModelResponse(await deps.request(text, retryFields));
+    if (parsed.ok) return parsed.data;
+    if (attempt === MAX_ATTEMPTS) throw new InvalidAiResponseError(parsed.errors);
+    deps.onProgress?.({ kind: 'retry' });
+    retryFields = parsed.fields.filter((f) => FIELD_PATH.test(f)).slice(0, MAX_RETRY_FIELDS);
+  }
+}
+
+/**
+ * Długi dokument: części po granicach stron analizowane równolegle, wyniki scalane w kodzie,
+ * a podsumowanie całości z krótkiego wywołania na streszczeniach części.
+ */
+async function analyzeInParts(text: string, deps: AnalyzeDeps): Promise<ModelOutput> {
+  const chunks = splitIntoChunks(text);
+  if (chunks.length > MAX_CHUNKS) throw new AppError('DOC_TOO_LONG');
+  deps.onProgress?.({ kind: 'parts', total: chunks.length });
+  const parts = await Promise.all(
+    chunks.map((chunk, i) => requestValidated(withPartHeader(chunk, i, chunks.length), deps)),
+  );
+  deps.onProgress?.({ kind: 'merge' });
+  const overview = await requestValidated(buildOverviewText(parts), deps);
+  return mergeOutputs(parts, overview);
+}
+
+/** Analiza dokumentu z walidacją wyniku; pola znane tylko klientowi uzupełnia sam. */
 export async function analyzeDocument(
   input: DocumentInput,
   deps: AnalyzeDeps,
 ): Promise<AnalysisResult> {
-  let retryFields: string[] | undefined;
+  const output =
+    input.text.length <= SINGLE_CALL_MAX_CHARS
+      ? await requestValidated(input.text, deps)
+      : await analyzeInParts(input.text, deps);
 
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    deps.onAttempt?.(attempt);
-    const content = await deps.request(input.text, retryFields);
-    const parsed = parseModelResponse(content);
-
-    if (parsed.ok) {
-      // Walidacja pełnego wyniku przed wyświetleniem (F-04).
-      return ResultSchema.parse({
-        ...parsed.data,
-        amounts: dedupeAmounts(parsed.data.amounts),
-        document: {
-          ...parsed.data.document,
-          fileName: input.fileName,
-          pages: input.pages,
-          pagesWithoutText: input.pagesWithoutText,
-        },
-      });
-    }
-
-    if (attempt === MAX_ATTEMPTS) throw new InvalidAiResponseError(parsed.errors);
-    retryFields = parsed.fields.filter((f) => FIELD_PATH.test(f)).slice(0, MAX_RETRY_FIELDS);
-  }
-
-  // Nieosiągalne: pętla zawsze zwraca wynik albo rzuca błąd.
-  throw new InvalidAiResponseError([]);
+  // Walidacja pełnego wyniku przed wyświetleniem (F-04).
+  return ResultSchema.parse({
+    ...output,
+    amounts: dedupeAmounts(output.amounts),
+    document: {
+      ...output.document,
+      fileName: input.fileName,
+      pages: input.pages,
+      pagesWithoutText: input.pagesWithoutText,
+    },
+  });
 }

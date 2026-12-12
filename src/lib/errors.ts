@@ -10,4 +10,10 @@ export class AppError extends Error {
 }
 
 export type AppErrorCode =
-  'FILE_EMPTY' | 'FILE_TOO_LARGE' | 'FILE_NOT_PDF' | 'PDF_PASSWORD' | 'PDF_INVALID' | 'PDF_NO_TEXT';
+  | 'FILE_EMPTY'
+  | 'FILE_TOO_LARGE'
+  | 'FILE_NOT_PDF'
+  | 'PDF_PASSWORD'
+  | 'PDF_INVALID'
+  | 'PDF_NO_TEXT'
+  | 'DOC_TOO_LONG';

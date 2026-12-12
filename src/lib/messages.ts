@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
   PDF_INVALID: 'Nie udało się odczytać pliku. Plik PDF może być uszkodzony.',
   PDF_NO_TEXT:
     'Plik nie zawiera warstwy tekstowej (to prawdopodobnie skan), więc nie ma czego analizować.',
+  DOC_TOO_LONG:
+    'Dokument jest za długi do analizy (maks. ok. 300 tys. znaków tekstu, czyli ok. 150 stron).',
   TIMEOUT: 'Analiza trwała zbyt długo. Spróbuj ponownie.',
   NETWORK: 'Brak połączenia z serwerem analizy. Sprawdź internet i spróbuj ponownie.',
   CONFIG: 'Aplikacja nie ma skonfigurowanego adresu API.',
