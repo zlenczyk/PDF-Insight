@@ -6,6 +6,11 @@
   "workers_dev": true,
   // Workers AI przez binding: brak zewnętrznego klucza API.
   "ai": { "binding": "AI" },
+  // Rate limiting (liczony per lokalizacja Cloudflare): 6/60 s per IP i 30/60 s łącznie.
+  "ratelimits": [
+    { "name": "RL_IP", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_GLOBAL", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+  ],
   "vars": {
     "MODEL": "@cf/google/gemma-4-26b-a4b-it",
     "MAX_TOKENS": "2500",
