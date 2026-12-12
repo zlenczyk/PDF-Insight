@@ -124,14 +124,15 @@ export function toModelJsonSchema(): JsonNode {
 }
 
 /**
- * Ścieżka pola, które nie przeszło walidacji, np. "dates.3.date" albo "(root)".
- * Przy ponownej próbie przeglądarka wysyła tylko takie ścieżki, a treść wiadomości dla modelu
- * składa Worker. Dzięki temu do promptu nie trafia żaden swobodny tekst spoza dokumentu.
+ * Path of a field that failed validation, e.g. "dates.3.date" or "(root)". On retry the browser
+ * sends only such paths and the Worker writes the message for the model, so no free text from
+ * outside the document reaches the prompt. Only paths that exist in ModelOutputSchema are allowed.
  */
-export const FIELD_PATH = /^(?:\(root\)|[A-Za-z]+(?:\.[A-Za-z0-9]+){0,3})$/;
+export const FIELD_PATH =
+  /^(?:\(root\)|document(?:\.(?:language|type|title|date))?|summary|(?:keyPoints|keywords|warnings)(?:\.\d{1,2})?|entities(?:\.(?:organizations|people)(?:\.\d{1,2})?)?|amounts(?:\.\d{1,2}(?:\.(?:value|currency|context))?)?|dates(?:\.\d{1,2}(?:\.(?:date|context))?)?)$/;
 export const MAX_RETRY_FIELDS = 20;
 
-/** Body żądania POST /analyze. Limit długości tekstu sprawdza Worker (zależy od konfiguracji). */
+/** Body of POST /analyze. The text length limit is checked by the Worker (it is configurable). */
 export const AnalyzeRequestSchema = z.strictObject({
   text: z.string().refine((text) => text.trim().length > 0, 'Field "text" is required'),
   retryFields: z.array(z.string().max(60).regex(FIELD_PATH)).max(MAX_RETRY_FIELDS).optional(),
