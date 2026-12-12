@@ -29,7 +29,8 @@ Return only one JSON object matching the provided JSON schema, as compact JSON o
 
 /** Usuwa ograniczniki z treści, żeby dokument nie mógł „zamknąć” bloku danych. */
 export function sanitizeDocumentText(text: string): string {
-  return text.replace(/<\/?document>/gi, '');
+  // Also variants such as "</ document>" or "<document id=1>" that a model could read as a delimiter.
+  return text.replace(/<\s*\/?\s*document\b[^>]*>/gi, '');
 }
 
 type Message = { role: 'system' | 'user'; content: string };
