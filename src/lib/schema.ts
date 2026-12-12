@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countSentences } from './sentences';
 
 /** Pełna data kalendarzowa YYYY-MM-DD (ISO 8601). */
 const isoDate = z.iso.date();
@@ -6,38 +7,84 @@ const isoDate = z.iso.date();
 export const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
 
 /**
- * Część wyniku, którą zwraca model. Pola fileName i pages uzupełnia klient,
- * bo model ich nie zna (zasada briefu: „model nie zgaduje”).
+ * Łagodna kontrola długości podsumowania: brief wymaga 3–5 zdań, co egzekwuje prompt.
+ * Zod odrzuca tylko wyraźne odstępstwa, bo liczenie zdań jest przybliżone,
+ * a zbyt ostra reguła wywoływałaby niepotrzebne ponowne próby.
+ */
+const SUMMARY_MIN_SENTENCES = 2;
+const SUMMARY_MAX_SENTENCES = 7;
+
+/**
+ * Górne limity list. Czas odpowiedzi zależy głównie od liczby generowanych tokenów,
+ * a dekodowanie ograniczone schematem (maxItems) pilnuje limitów już w trakcie generowania.
+ * Brief nie ogranicza list; limity są decyzją projektową dla wymogu < 30 s (opis w README).
+ */
+export const LIMITS = {
+  keyPoints: 7,
+  amounts: 15,
+  dates: 12,
+  people: 20,
+  organizations: 15,
+  keywords: 10,
+  warnings: 5,
+} as const;
+
+/**
+ * Lista przycinana do limitu przed walidacją: nadmiarowe pozycje nie powodują odrzucenia
+ * odpowiedzi ani ponownej próby. W JSON Schema dla modelu zostaje maxItems (schemat wyjściowy potoku).
+ */
+function limitedArray<T extends z.ZodType>(item: T, max: number, min = 0) {
+  const array = z.array(item).max(max);
+  return z.preprocess(
+    (value) => (Array.isArray(value) ? value.slice(0, max) : value),
+    min > 0 ? array.min(min) : array,
+  );
+}
+
+/**
+ * Część wyniku, którą zwraca model. Pola fileName, pages i pagesWithoutText uzupełnia
+ * klient, bo model ich nie zna (zasada briefu: „model nie zgaduje”).
  */
 export const ModelOutputSchema = z.object({
   document: z.object({
     language: z.string().regex(/^[a-z]{2}$/, 'Kod języka ISO 639-1 (np. "pl")'),
     type: z.enum(DOCUMENT_TYPES),
-    title: z.string().nullable(),
+    title: z.string().min(1).nullable(),
     date: isoDate.nullable(),
   }),
-  summary: z.string().min(1),
-  keyPoints: z.array(z.string()).min(3).max(7),
+  summary: z
+    .string()
+    .min(1)
+    .refine((s) => {
+      const n = countSentences(s);
+      return n >= SUMMARY_MIN_SENTENCES && n <= SUMMARY_MAX_SENTENCES;
+    }, 'Podsumowanie musi mieć 3–5 zdań'),
+  keyPoints: limitedArray(z.string().min(1), LIMITS.keyPoints, 3),
   entities: z.object({
-    organizations: z.array(z.string()),
-    people: z.array(z.string()),
+    organizations: limitedArray(z.string().min(1), LIMITS.organizations),
+    people: limitedArray(z.string().min(1), LIMITS.people),
   }),
-  amounts: z.array(
+  amounts: limitedArray(
     z.object({
       value: z.number(),
       currency: z.string().regex(/^[A-Z]{3}$/, 'Kod waluty ISO 4217 (np. "PLN")'),
       context: z.string(),
     }),
+    LIMITS.amounts,
   ),
-  dates: z.array(z.object({ date: isoDate, context: z.string() })),
-  keywords: z.array(z.string()),
+  dates: limitedArray(z.object({ date: isoDate, context: z.string() }), LIMITS.dates),
+  keywords: limitedArray(z.string().min(1), LIMITS.keywords),
+  /** Pole dodatkowe: fragmenty dokumentu wyglądające na instrukcje dla AI (prompt injection). */
+  warnings: limitedArray(z.string().min(1), LIMITS.warnings),
 });
 
-/** Pełny wynik analizy (schemat z sekcji 04 briefu). */
+/** Pełny wynik analizy (schemat z sekcji 04 briefu + pola dodatkowe). */
 export const ResultSchema = ModelOutputSchema.extend({
   document: ModelOutputSchema.shape.document.extend({
     fileName: z.string().min(1),
     pages: z.number().int().positive(),
+    /** Pole dodatkowe: numery stron bez warstwy tekstowej (nieprzeanalizowane). */
+    pagesWithoutText: z.array(z.number().int().positive()),
   }),
 });
 
