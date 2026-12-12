@@ -77,3 +77,8 @@ Dziennik uzupełniany po każdym etapie.
 - **Błędny test.** Pierwsza wersja testu sprawdzała, że prompt systemowy nie zawiera słów „ignore rules”, a prompt sam ich używa. Poprawka: unikalny znacznik.
 - **Niestabilne testy: przyczyna.** Błąd `reading 'config'` z etapu M6 wynikał z uszkodzonego cache modułów Vitest 5 na dysku (`node_modules/.vitest-cache`), a nie z równoległego procesu, jak zakładał wcześniejszy wpis. Poprawka: `fsModuleCache: false`.
 - **Test na złym serwerze.** Lokalny test budżetu najpierw „nie działał”, bo port 8787 obsługiwał wciąż proces `wrangler dev` z poprzedniej sesji (zatrzymanie zadania nie zabiło procesów potomnych). Poprawka: zatrzymanie całych drzew procesów i ponowny test.
+
+### Porządki
+
+- **Komentarze z procesu pracy.** W kodzie zostały polskie notatki z etapów (np. „F-04”, „Brief: …”, opisy powtarzające kod). Przetłumaczone na angielski, zostawione tylko te, które wyjaśniają „dlaczego”. Usunięcie komentarza z pustego `catch` złamało regułę `no-empty`; wyłapał to lint, komentarz wrócił w wersji angielskiej.
+- **knip i Worker.** knip zgłasza pliki Workera jako nieużywane, bo punkt wejścia jest w `wrangler.jsonc`, nie w `package.json`. Usunięte zostały tylko eksporty rzeczywiście używane wyłącznie we własnym module.
