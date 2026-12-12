@@ -259,3 +259,26 @@ td {
   border-radius: 6px;
   font-size: 0.8rem;
 }
+
+button.secondary {
+  padding: 0.25rem 0.75rem;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+
+button.link {
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.history {
+  margin-top: 2rem;
+}
+
+.history li {
+  margin-bottom: 0.5rem;
+}

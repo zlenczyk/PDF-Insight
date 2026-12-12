@@ -88,8 +88,16 @@ export const ResultSchema = ModelOutputSchema.extend({
   }),
 });
 
+/** Wpis historii w localStorage; przy odczycie walidowany, bo dane mogły zostać zmienione. */
+export const HistoryEntrySchema = z.object({
+  id: z.string().min(1),
+  savedAt: z.iso.datetime(),
+  result: ResultSchema,
+});
+
 export type ModelOutput = z.infer<typeof ModelOutputSchema>;
 export type AnalysisResult = z.infer<typeof ResultSchema>;
+export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 
 type JsonNode = { [key: string]: unknown } | unknown[];
 

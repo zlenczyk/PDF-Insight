@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { requestAnalysis } from './api/client';
 import { FileDropzone } from './components/FileDropzone';
+import { HistoryList } from './components/HistoryList';
 import { JsonPreview } from './components/JsonPreview';
 import { PageNotice } from './components/PageNotice';
 import { ResultView } from './components/ResultView';
 import { analyzeDocument } from './lib/analyze';
 import { AppError } from './lib/errors';
 import { extractText } from './lib/extractText';
+import { addToHistory, clearHistory, loadHistory, removeFromHistory } from './lib/history';
 import { errorMessage, isRetryable } from './lib/messages';
 import type { AnalysisResult } from './lib/schema';
 import { validateFile } from './lib/validateFile';
@@ -14,12 +16,14 @@ import { validateFile } from './lib/validateFile';
 type State =
   | { kind: 'idle' }
   | { kind: 'working'; step: string }
-  | { kind: 'done'; result: AnalysisResult; seconds: number }
+  /** seconds: czas analizy; brak dla wyniku otwartego z historii. */
+  | { kind: 'done'; result: AnalysisResult; seconds?: number }
   /** retryFile: plik do ponowienia bez ponownego wyboru (null, gdy ponawianie nie ma sensu). */
   | { kind: 'error'; message: string; retryFile: File | null };
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const [history, setHistory] = useState(() => loadHistory());
   async function analyze(file: File) {
     const started = performance.now();
     try {
@@ -44,6 +48,7 @@ export default function App() {
         },
       );
       setState({ kind: 'done', result, seconds: (performance.now() - started) / 1000 });
+      setHistory(addToHistory(result));
     } catch (e) {
       setState({
         kind: 'error',
@@ -79,7 +84,7 @@ export default function App() {
             <span className="muted"> Zwykle trwa to 10–30 s.</span>
           </p>
         )}
-        {state.kind === 'done' && (
+        {state.kind === 'done' && state.seconds !== undefined && (
           <p className="status" role="status">
             Gotowe w {state.seconds.toFixed(1)} s.
           </p>
@@ -108,6 +113,19 @@ export default function App() {
           <JsonPreview result={state.result} />
         </>
       )}
+
+      <HistoryList
+        entries={history}
+        onOpen={(entry) => {
+          setState({ kind: 'done', result: entry.result });
+          window.scrollTo({ top: 0 });
+        }}
+        onRemove={(id) => setHistory(removeFromHistory(id))}
+        onClear={() => {
+          clearHistory();
+          setHistory([]);
+        }}
+      />
     </main>
   );
 }
