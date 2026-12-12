@@ -28,3 +28,21 @@ body {
   border: 1px solid #ccc;
   font-size: 0.85rem;
 }
+
+.dropzone {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: #fff;
+  border: 2px dashed #8a8a8a;
+  border-radius: 8px;
+}
+
+.dropzone--active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.hint {
+  font-size: 0.875rem;
+  color: #555;
+}
