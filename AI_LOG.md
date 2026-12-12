@@ -43,3 +43,7 @@ Dziennik uzupełniany po każdym etapie.
 
 - **Za słaba kontrola sygnatury.** Pierwsza wersja szukała napisu `%PDF-` w pierwszych 1024 bajtach. Plik testowy `not-a-pdf.pdf` (przygotowany wcześniej przez AI) zawiera ten napis w zdaniu „nie zaczyna się od sygnatury %PDF-.”, więc przechodził walidację. Wyłapał to test na prawdziwych plikach. Poprawka: wymagany nagłówek z wersją (`%PDF-1.7`).
 - **Usuwanie nagłówków stron kasowałoby tytuł.** Nagłówek umowy to jednocześnie jej tytuł i numer, a stopka zawiera datę wersji. Dlatego powtarzana linia zostaje przy pierwszym wystąpieniu, a znika tylko z kolejnych stron.
+
+### M5: widok wyników i stany UI
+
+- **Ref czytany w renderze.** Pierwsza wersja przycisku „Spróbuj ponownie” trzymała ostatni plik w `useRef` i sprawdzała go w JSX. Wyłapała to reguła ESLint z React Compiler (`react-hooks`). Poprawka: plik do ponowienia jest częścią stanu błędu.
