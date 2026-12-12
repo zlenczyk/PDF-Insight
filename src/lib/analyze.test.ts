@@ -6,6 +6,7 @@ import {
   type DocumentInput,
 } from './analyze';
 import { umowaOutput } from './__fixtures__/modelOutputs';
+import { FIELD_PATH } from './schema';
 
 const input: DocumentInput = {
   text: '[page 1]\nTreść umowy',
@@ -34,7 +35,7 @@ describe('analyzeDocument', () => {
     const onAttempt = vi.fn();
     const result = await analyzeDocument(input, { request, onAttempt });
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request.mock.calls[1]?.[1]).toEqual([expect.stringMatching(/^keyPoints:/)]);
+    expect(request.mock.calls[1]?.[1]).toEqual(['keyPoints']);
     expect(onAttempt.mock.calls).toEqual([[1], [2]]);
     expect(result.document.type).toBe('umowa');
   });
@@ -53,16 +54,18 @@ describe('analyzeDocument', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it('przycina listę błędów odsyłaną modelowi', async () => {
+  it('odsyła tylko ścieżki pól (bez treści błędów), maks. 20', async () => {
     const manyErrors = JSON.stringify({
       ...umowaOutput,
-      dates: Array(30).fill({ date: 'x', context: 'y' }),
+      // Lista przycięta do 15 pozycji, każda z 2 błędami = 30 ścieżek.
+      amounts: Array(30).fill({ value: 'x', currency: 'zł', context: 'y' }),
     });
     const request = vi.fn().mockResolvedValueOnce(manyErrors).mockResolvedValueOnce(valid);
     await analyzeDocument(input, { request });
-    const retryErrors = request.mock.calls[1]?.[1] as string[];
-    expect(retryErrors.length).toBeLessThanOrEqual(20);
-    expect(retryErrors.every((e) => e.length <= 200)).toBe(true);
+    const retryFields = request.mock.calls[1]?.[1] as string[];
+    expect(retryFields).toHaveLength(20);
+    expect(retryFields.slice(0, 2)).toEqual(['amounts.0.value', 'amounts.0.currency']);
+    expect(retryFields.every((f) => FIELD_PATH.test(f))).toBe(true);
   });
 });
 

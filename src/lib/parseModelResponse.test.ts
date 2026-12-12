@@ -22,7 +22,10 @@ describe('parseModelResponse', () => {
   it('zwraca błąd przy niepoprawnym JSON', () => {
     const result = parseModelResponse('{"document": ');
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors[0]).toMatch(/not valid JSON/);
+    if (!result.ok) {
+      expect(result.errors[0]).toMatch(/not valid JSON/);
+      expect(result.fields).toEqual(['(root)']);
+    }
   });
 
   it('zwraca błędy Zod ze ścieżką pola', () => {
@@ -39,6 +42,7 @@ describe('parseModelResponse', () => {
           expect.stringMatching(/^amounts\.0\.currency:/),
         ]),
       );
+      expect(result.fields).toEqual(['amounts.0.value', 'amounts.0.currency']);
     }
   });
 

@@ -34,18 +34,23 @@ export function sanitizeDocumentText(text: string): string {
 
 type Message = { role: 'system' | 'user'; content: string };
 
-export function buildMessages(text: string, retryErrors: string[] = []): Message[] {
+/**
+ * `retryFields` to zwalidowane ścieżki pól (np. "dates.3.date"). Wiadomość korygującą składa
+ * Worker; z przeglądarki do promptu nie trafia żaden inny tekst poza dokumentem.
+ */
+export function buildMessages(text: string, retryFields: string[] = []): Message[] {
   const messages: Message[] = [
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: `<document>\n${sanitizeDocumentText(text)}\n</document>` },
   ];
-  if (retryErrors.length) {
+  if (retryFields.length) {
     messages.push({
       role: 'user',
       content:
-        'Your previous JSON for this document failed validation with these errors:\n' +
-        retryErrors.map((e) => `- ${e}`).join('\n') +
-        '\nReturn a corrected JSON object for the same document, following all rules.',
+        'Your previous JSON for this document failed schema validation in these fields: ' +
+        retryFields.join(', ') +
+        '. Return a corrected JSON object for the same document, following all rules ' +
+        '(date and currency formats, allowed document types, 3-5 sentence summary, 3-7 key points).',
     });
   }
   return messages;

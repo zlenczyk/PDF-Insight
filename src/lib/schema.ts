@@ -114,3 +114,19 @@ export function toModelJsonSchema(): JsonNode {
   stripFormatNextToPattern(schema);
   return schema;
 }
+
+/**
+ * Ścieżka pola, które nie przeszło walidacji, np. "dates.3.date" albo "(root)".
+ * Przy ponownej próbie przeglądarka wysyła tylko takie ścieżki, a treść wiadomości dla modelu
+ * składa Worker. Dzięki temu do promptu nie trafia żaden swobodny tekst spoza dokumentu.
+ */
+export const FIELD_PATH = /^(?:\(root\)|[A-Za-z]+(?:\.[A-Za-z0-9]+){0,3})$/;
+export const MAX_RETRY_FIELDS = 20;
+
+/** Body żądania POST /analyze. Limit długości tekstu sprawdza Worker (zależy od konfiguracji). */
+export const AnalyzeRequestSchema = z.strictObject({
+  text: z.string().refine((text) => text.trim().length > 0, 'Field "text" is required'),
+  retryFields: z.array(z.string().max(60).regex(FIELD_PATH)).max(MAX_RETRY_FIELDS).optional(),
+});
+
+export type AnalyzeRequest = z.infer<typeof AnalyzeRequestSchema>;
