@@ -61,13 +61,13 @@ export interface DocumentText {
   pagesWithoutText: number[];
 }
 
-/** Składa tekst dokumentu z tekstów kolejnych stron. */
-export function toDocumentText(pages: string[]): DocumentText {
+/** Składa tekst dokumentu z tekstów kolejnych stron; strony z OCR dostają osobny znacznik. */
+export function toDocumentText(pages: string[], ocrPages: number[] = []): DocumentText {
   const cleaned = stripRepeatedLines(pages.map((p) => p.trim()));
   const pagesWithoutText: number[] = [];
   const parts = cleaned.map((page, i) => {
     const n = i + 1;
-    if (hasText(page)) return `[page ${n}]\n${page.trim()}`;
+    if (hasText(page)) return `[page ${n}${ocrPages.includes(n) ? ' - OCR' : ''}]\n${page.trim()}`;
     pagesWithoutText.push(n);
     return `[page ${n} - no text layer]`;
   });

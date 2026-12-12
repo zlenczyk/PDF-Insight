@@ -282,3 +282,11 @@ button.link {
 .history li {
   margin-bottom: 0.5rem;
 }
+
+.notice p {
+  margin: 0 0 0.5rem;
+}
+
+.notice p:last-child {
+  margin-bottom: 0;
+}

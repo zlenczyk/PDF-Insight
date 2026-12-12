@@ -34,4 +34,9 @@ describe('toDocumentText', () => {
       `[page 1]\n${body(1)}\n\n[page 2 - no text layer]\n\n[page 3]\n${body(3)}`,
     );
   });
+
+  it('oznacza strony odczytane przez OCR', () => {
+    const result = toDocumentText([body(1), body(2)], [2]);
+    expect(result.text).toBe(`[page 1]\n${body(1)}\n\n[page 2 - OCR]\n${body(2)}`);
+  });
 });

@@ -7,7 +7,9 @@ import { PageNotice } from './components/PageNotice';
 import { ResultView } from './components/ResultView';
 import { analyzeDocument } from './lib/analyze';
 import { AppError } from './lib/errors';
-import { extractText } from './lib/extractText';
+import { extractPageTexts } from './lib/pdf';
+import { MAX_OCR_PAGES, recognizePages } from './lib/ocr';
+import { hasText, toDocumentText } from './lib/pages';
 import { addToHistory, clearHistory, loadHistory, removeFromHistory } from './lib/history';
 import { errorMessage, isRetryable } from './lib/messages';
 import type { AnalysisResult } from './lib/schema';
@@ -16,22 +18,43 @@ import { validateFile } from './lib/validateFile';
 type State =
   | { kind: 'idle' }
   | { kind: 'working'; step: string }
-  /** seconds: czas analizy; brak dla wyniku otwartego z historii. */
-  | { kind: 'done'; result: AnalysisResult; seconds?: number }
+  /**
+   * seconds: czas analizy; file: plik do OCR stron bez tekstu (brak dla wyniku z historii);
+   * ocrPages: strony odczytane przez OCR.
+   */
+  | { kind: 'done'; result: AnalysisResult; seconds?: number; file?: File; ocrPages?: number[] }
   /** retryFile: plik do ponowienia bez ponownego wyboru (null, gdy ponawianie nie ma sensu). */
   | { kind: 'error'; message: string; retryFile: File | null };
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [history, setHistory] = useState(() => loadHistory());
-  async function analyze(file: File) {
+  /** withOcr: rozpoznaj strony bez tekstu (przycisk przy częściowym skanie). */
+  async function analyze(file: File, withOcr = false) {
     const started = performance.now();
     try {
       setState({ kind: 'working', step: 'Sprawdzam plik…' });
       await validateFile(file);
       setState({ kind: 'working', step: 'Odczytuję tekst z PDF…' });
-      const extracted = await extractText(file);
-      // Skan bez warstwy tekstowej: nie wysyłamy pustego dokumentu do AI.
+      const pageTexts = await extractPageTexts(file);
+      const emptyPages = pageTexts.flatMap((text, i) => (hasText(text) ? [] : [i + 1]));
+      // OCR automatycznie tylko dla PDF-a w całości bez tekstu; przy częściowym — na żądanie.
+      const ocrPages: number[] = [];
+      if (emptyPages.length && (withOcr || emptyPages.length === pageTexts.length)) {
+        const recognized = await recognizePages(file, emptyPages, (done, total) =>
+          setState({
+            kind: 'working',
+            step: `Rozpoznaję tekst ze skanu (OCR), strona ${done} z ${total}… Pierwsze uruchomienie pobiera ok. 10 MB danych.`,
+          }),
+        );
+        for (const [n, text] of recognized) {
+          if (!hasText(text)) continue;
+          pageTexts[n - 1] = text;
+          ocrPages.push(n);
+        }
+      }
+      const extracted = toDocumentText(pageTexts, ocrPages);
+      // Skan bez rozpoznanego tekstu: nie wysyłamy pustego dokumentu do AI.
       if (extracted.pagesWithoutText.length === extracted.pages) throw new AppError('PDF_NO_TEXT');
       setState({ kind: 'working', step: 'Analizuję dokument z pomocą AI…' });
       const result = await analyzeDocument(
@@ -50,7 +73,13 @@ export default function App() {
             }),
         },
       );
-      setState({ kind: 'done', result, seconds: (performance.now() - started) / 1000 });
+      setState({
+        kind: 'done',
+        result,
+        seconds: (performance.now() - started) / 1000,
+        file,
+        ocrPages,
+      });
       setHistory(addToHistory(result));
     } catch (e) {
       setState({
@@ -111,7 +140,16 @@ export default function App() {
 
       {state.kind === 'done' && (
         <>
-          <PageNotice pages={state.result.document.pagesWithoutText} />
+          <PageNotice
+            pages={state.result.document.pagesWithoutText}
+            ocrPages={state.ocrPages ?? []}
+            maxOcrPages={MAX_OCR_PAGES}
+            onOcr={
+              state.file && !state.ocrPages?.length
+                ? () => state.file && analyze(state.file, true)
+                : undefined
+            }
+          />
           <ResultView result={state.result} />
           <JsonPreview result={state.result} />
         </>
