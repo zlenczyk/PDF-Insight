@@ -1,0 +1,16 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "pdf-insight-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  // Workers AI przez binding: brak zewnętrznego klucza API.
+  "ai": { "binding": "AI" },
+  "vars": {
+    "MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "MAX_TOKENS": "2500",
+    "MAX_TEXT_CHARS": "200000",
+    // Lokalnie nadpisywane przez worker/.dev.vars (patrz .dev.vars.example).
+    "ALLOWED_ORIGINS": "https://zlenczyk.github.io",
+  },
+}
