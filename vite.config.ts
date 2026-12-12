@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'worker/**/*.test.ts'],
     environment: 'node',
+    // The on-disk module cache got corrupted locally (all suites failed with "reading 'config'").
+    fsModuleCache: false,
   },
 });
