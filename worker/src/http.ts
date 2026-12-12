@@ -59,6 +59,71 @@ export function aiErrorCode(e: unknown): 'DAILY_LIMIT' | 'AI_TIMEOUT' | 'AI_ERRO
   return 'AI_ERROR';
 }
 
+/**
+ * Rate-limit and budget key. IPv6 clients usually control a whole /64, so the key is the
+ * /64 prefix; otherwise rotating addresses would bypass per-client limits.
+ */
+export function clientKey(ip: string | null): string {
+  if (!ip) return 'unknown';
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.toLowerCase().split('::');
+  const headParts = head ? head.split(':') : [];
+  const tailParts = tail ? tail.split(':') : [];
+  const groups =
+    tail === undefined
+      ? headParts
+      : [
+          ...headParts,
+          ...Array<string>(8 - headParts.length - tailParts.length).fill('0'),
+          ...tailParts,
+        ];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
+/**
+ * Upper estimate of the Workers AI cost (neurons) of one call, from measurements:
+ * ~0.009 per input token, ~0.028 per output token, ~3 characters per token, full max_tokens.
+ */
+export function estimateCost(textLength: number, maxTokens: number): number {
+  return Math.ceil((textLength / 3) * 0.009 + maxTokens * 0.028);
+}
+
+/** True for `application/json` with optional parameters (e.g. charset). */
+export function isJsonContentType(header: string | null): boolean {
+  return (header ?? '').split(';')[0]?.trim().toLowerCase() === 'application/json';
+}
+
+/**
+ * Reads the body as text, stopping as soon as it exceeds `maxBytes` (also for chunked
+ * bodies without Content-Length). Returns null when the body is too large.
+ */
+export async function readBody(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 /** Odrzuca obietnicę po `ms` milisekundach błędem AI_TIMEOUT. */
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

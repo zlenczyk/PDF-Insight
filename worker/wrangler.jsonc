@@ -11,10 +11,15 @@
     { "name": "RL_IP", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
     { "name": "RL_GLOBAL", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
   ],
+  // Daily per-client budget (see worker/src/budget.ts); the class is created by the migration.
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "UsageBudget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UsageBudget"] }],
   "vars": {
     "MODEL": "@cf/google/gemma-4-26b-a4b-it",
     "MAX_TOKENS": "2500",
     "MAX_TEXT_CHARS": "200000",
+    // Estimated neurons per client (IPv4 address or IPv6 /64) per UTC day; the account gets 10 000.
+    "DAILY_CLIENT_BUDGET": "2500",
     // Lokalnie nadpisywane przez worker/.dev.vars (patrz .dev.vars.example).
     "ALLOWED_ORIGINS": "https://zlenczyk.github.io",
   },
