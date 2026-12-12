@@ -84,20 +84,28 @@ export default {
     const raw = await request.text();
     if (raw.length > maxBytes) return error('PAYLOAD_TOO_LARGE', 'Request too large', 413, origin);
 
-    let text: unknown;
+    let body: { text?: unknown; retryErrors?: unknown };
     try {
-      text = (JSON.parse(raw) as { text?: unknown }).text;
+      body = JSON.parse(raw) as typeof body;
     } catch {
       return error('BAD_REQUEST', 'Invalid JSON', 400, origin);
     }
+    const { text } = body;
     if (typeof text !== 'string' || !text.trim()) {
       return error('BAD_REQUEST', 'Field "text" is required', 400, origin);
     }
     if (text.length > maxChars) return error('PAYLOAD_TOO_LARGE', 'Text too long', 413, origin);
+    // Błędy walidacji poprzedniej odpowiedzi (ponowna próba): przycięte, żeby nie rozdmuchać promptu.
+    const retryErrors = Array.isArray(body.retryErrors)
+      ? body.retryErrors
+          .filter((e): e is string => typeof e === 'string')
+          .slice(0, 20)
+          .map((e) => e.slice(0, 200))
+      : [];
 
     try {
       const result = await env.AI.run(env.MODEL, {
-        messages: buildMessages(text),
+        messages: buildMessages(text, retryErrors),
         response_format: {
           type: 'json_schema',
           json_schema: { name: 'pdf_insight', schema: MODEL_JSON_SCHEMA, strict: true },
