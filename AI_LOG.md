@@ -33,3 +33,8 @@ Dziennik uzupełniany po każdym etapie.
 - **Tytuł z nagłówka strony** zamiast z tytułu dokumentu. Poprawka: reguła „tytuł z głównego nagłówka, nie z powtarzanych nagłówków i stopek”.
 - **Fałszywy alarm w `warnings`:** zastrzeżenie „dokument testowy” na fakturze zgłoszone jako instrukcja dla AI; do tego ostrzeżenia po angielsku dla polskiego dokumentu. Poprawka: węższa definicja (tylko polecenia skierowane do AI) i wymóg języka dokumentu.
 - **Zdublowane kwoty** (subtotal = total) mimo reguły w prompcie. Poprawka: deterministyczna deduplikacja po stronie klienta (`dedupeAmounts`) z łączeniem kontekstów.
+
+### M3: utwardzenie Workera
+
+- **Błędy walidacji z przeglądarki w prompcie.** W M2 przeglądarka odsyłała pełne komunikaty błędów Zod, a Worker wklejał je do promptu (przycięte do 20 × 200 znaków). To kanał na dowolny tekst spoza dokumentu. Poprawka: przeglądarka wysyła tylko ścieżki pól (`dates.3.date`), Worker sprawdza je wyrażeniem regularnym (maks. 20, 60 znaków) i sam składa wiadomość dla modelu.
+- **Typ timera różni się między środowiskami** (`number` w Workers, `Timeout` w Node). Wyłapał to typecheck konfiguracji Workera.
