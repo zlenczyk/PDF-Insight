@@ -1,7 +1,7 @@
 import { insightFileName } from '../lib/format';
 import type { AnalysisResult } from '../lib/schema';
 
-/** Podgląd JSON jako zwykły tekst (bez HTML z modelu) i pobranie pliku. */
+/** Rendered as plain text: model output is never interpreted as HTML. */
 export function JsonPreview({ result }: { result: AnalysisResult }) {
   const json = JSON.stringify(result, null, 2);
 

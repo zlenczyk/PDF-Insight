@@ -1,7 +1,6 @@
 /**
- * Prompt systemowy, wersja 2: wersja zmierzona w kroku 02b plus poprawki z jego sekcji 5
- * (konkretne podsumowanie, opisowy tytuł, deduplikacja kwot, organizacje bez produktów,
- * pole warnings). Treść dokumentu trafia wyłącznie do wiadomości użytkownika, w ogranicznikach.
+ * The document text goes only into the user message, between delimiters, and the system prompt
+ * tells the model to treat it as data.
  */
 export const SYSTEM_PROMPT = `You are a document analysis engine. You produce a short summary and structured data from the text of ONE document.
 
@@ -27,7 +26,7 @@ RULES
 OUTPUT
 Return only one JSON object matching the provided JSON schema, as compact JSON on a single line: no markdown, no indentation, no line breaks.`;
 
-/** Usuwa ograniczniki z treści, żeby dokument nie mógł „zamknąć” bloku danych. */
+/** Removes delimiters from the text, so the document cannot "close" the data block. */
 export function sanitizeDocumentText(text: string): string {
   // Also variants such as "</ document>" or "<document id=1>" that a model could read as a delimiter.
   return text.replace(/<\s*\/?\s*document\b[^>]*>/gi, '');
@@ -36,8 +35,8 @@ export function sanitizeDocumentText(text: string): string {
 type Message = { role: 'system' | 'user'; content: string };
 
 /**
- * `retryFields` to zwalidowane ścieżki pól (np. "dates.3.date"). Wiadomość korygującą składa
- * Worker; z przeglądarki do promptu nie trafia żaden inny tekst poza dokumentem.
+ * `retryFields` are validated field paths (e.g. "dates.3.date"). The Worker writes the message
+ * itself, so no other text from the browser reaches the prompt.
  */
 export function buildMessages(text: string, retryFields: string[] = []): Message[] {
   const messages: Message[] = [

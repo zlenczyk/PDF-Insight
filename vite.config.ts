@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// GitHub Pages serwuje aplikację pod https://zlenczyk.github.io/PDF-Insight/
+// GitHub Pages serves the app at https://zlenczyk.github.io/PDF-Insight/
 export default defineConfig({
   base: '/PDF-Insight/',
   plugins: [react()],

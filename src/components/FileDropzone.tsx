@@ -5,7 +5,6 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Wybór pliku przyciskiem (dostępny z klawiatury) albo przeciągnięciem na pole. */
 export function FileDropzone({ onFile, disabled = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -39,7 +38,7 @@ export function FileDropzone({ onFile, disabled = false }: Props) {
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
-          // Reset, żeby ponowny wybór tego samego pliku też wywołał onChange.
+          // Reset, so that choosing the same file again still fires onChange.
           event.target.value = '';
           if (file) onFile(file);
         }}

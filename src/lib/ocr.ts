@@ -1,14 +1,14 @@
 import { withPdf } from './pdf';
 
-/** Skala renderowania strony (ok. 150 DPI dla A4): kompromis między jakością OCR a czasem. */
+/** About 150 DPI for A4: a trade-off between OCR quality and time. */
 const OCR_SCALE = 2;
-/** OCR w przeglądarce trwa kilka sekund na stronę, więc rozpoznajemy maks. tyle stron. */
+/** OCR in the browser takes seconds per page, so the number of pages is capped. */
 export const MAX_OCR_PAGES = 10;
 const OCR_LANGUAGES = ['pol', 'eng'];
 
 /**
- * Rozpoznaje tekst wskazanych stron (OCR). tesseract.js ładowany dynamicznie, dopiero przy
- * pierwszym użyciu; silnik WASM i dane języków pobiera z CDN jsDelivr w wersji zgodnej z pakietem.
+ * tesseract.js is loaded only when OCR is needed. It downloads the WASM engine and language data
+ * from the jsDelivr CDN, in versions pinned to the installed package.
  */
 export async function recognizePages(
   file: File,

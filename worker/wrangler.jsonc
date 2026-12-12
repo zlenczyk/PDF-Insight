@@ -4,9 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
-  // Workers AI przez binding: brak zewnętrznego klucza API.
+  // Workers AI through a binding: no external API key.
   "ai": { "binding": "AI" },
-  // Rate limiting (liczony per lokalizacja Cloudflare): 6/60 s per IP i 30/60 s łącznie.
+  // Counted per Cloudflare location: 6/60 s per client and 30/60 s in total.
   "ratelimits": [
     { "name": "RL_IP", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
     { "name": "RL_GLOBAL", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
@@ -20,7 +20,7 @@
     "MAX_TEXT_CHARS": "200000",
     // Estimated neurons per client (IPv4 address or IPv6 /64) per UTC day; the account gets 10 000.
     "DAILY_CLIENT_BUDGET": "2500",
-    // Lokalnie nadpisywane przez worker/.dev.vars (patrz .dev.vars.example).
+    // Overridden locally by worker/.dev.vars (see .dev.vars.example).
     "ALLOWED_ORIGINS": "https://zlenczyk.github.io",
   },
 }

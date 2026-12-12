@@ -16,7 +16,7 @@ import {
   type ModelOutput,
 } from './schema';
 
-/** Brief: „Błędna odpowiedź AI: 1 ponowna próba, potem komunikat błędu”. */
+/** The brief: one retry after an invalid AI answer, then an error. */
 const MAX_ATTEMPTS = 2;
 
 export interface DocumentInput {
@@ -29,15 +29,13 @@ export interface DocumentInput {
 export type Progress = { kind: 'retry' } | { kind: 'parts'; total: number } | { kind: 'merge' };
 
 export interface AnalyzeDeps {
-  /** Wysyła tekst (i ewentualnie ścieżki błędnych pól z poprzedniej próby), zwraca treść od modelu. */
   request: (text: string, retryFields?: string[]) => Promise<string>;
-  /** Zmiana etapu (ponowna próba, analiza w częściach, scalanie), do komunikatu postępu. */
   onProgress?: (progress: Progress) => void;
 }
 
 /**
- * Łączy kwoty o tej samej wartości i walucie (np. „Subtotal” i „Total” = 7 000 EUR) w jedną
- * pozycję z połączonymi kontekstami. Model nie zawsze stosuje się do tej reguły z promptu.
+ * Merges amounts with the same value and currency (e.g. a subtotal equal to the total) and joins
+ * their contexts. The prompt asks for this, but the model does not always comply.
  */
 export function dedupeAmounts(amounts: ModelOutput['amounts']): ModelOutput['amounts'] {
   const byKey = new Map<string, ModelOutput['amounts'][number]>();
@@ -54,7 +52,7 @@ export function dedupeAmounts(amounts: ModelOutput['amounts']): ModelOutput['amo
   return [...byKey.values()];
 }
 
-/** Odpowiedź modelu nie przeszła walidacji także po ponownej próbie. */
+/** The model output failed validation also after the retry. */
 export class InvalidAiResponseError extends Error {
   readonly errors: string[];
 
@@ -66,8 +64,8 @@ export class InvalidAiResponseError extends Error {
 }
 
 /**
- * Jedno zapytanie do modelu z walidacją schematem. Przy błędzie walidacji raz ponawia,
- * odsyłając ścieżki błędnych pól. Błędy sieci/API nie są ponawiane (przycisk w UI).
+ * Only validation errors are retried here. Network and API errors go to the UI, which offers a
+ * retry button; retrying them automatically would only use up the rate limit.
  */
 async function requestValidated(text: string, deps: AnalyzeDeps): Promise<ModelOutput> {
   let retryFields: string[] | undefined;
@@ -81,8 +79,8 @@ async function requestValidated(text: string, deps: AnalyzeDeps): Promise<ModelO
 }
 
 /**
- * Długi dokument: części po granicach stron analizowane równolegle, wyniki scalane w kodzie,
- * a podsumowanie całości z krótkiego wywołania na streszczeniach części.
+ * Parts are analysed in parallel and their lists merged in code; the overall summary comes from
+ * one short extra call on the summaries of the parts.
  */
 async function analyzeInParts(text: string, deps: AnalyzeDeps): Promise<ModelOutput> {
   const chunks = splitIntoChunks(text);
@@ -96,7 +94,7 @@ async function analyzeInParts(text: string, deps: AnalyzeDeps): Promise<ModelOut
   return mergeOutputs(parts, overview);
 }
 
-/** Analiza dokumentu z walidacją wyniku; pola znane tylko klientowi uzupełnia sam. */
+/** fileName, pages and pagesWithoutText are filled in here: the model cannot know them. */
 export async function analyzeDocument(
   input: DocumentInput,
   deps: AnalyzeDeps,
@@ -106,7 +104,6 @@ export async function analyzeDocument(
       ? await requestValidated(input.text, deps)
       : await analyzeInParts(input.text, deps);
 
-  // Walidacja pełnego wyniku przed wyświetleniem (F-04).
   return ResultSchema.parse({
     ...output,
     amounts: dedupeAmounts(output.amounts),

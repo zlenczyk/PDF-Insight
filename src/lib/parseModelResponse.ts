@@ -4,20 +4,19 @@ export type ParseResult =
   | { ok: true; data: ModelOutput }
   | {
       ok: false;
-      /** Czytelne błędy („ścieżka: komunikat”), do diagnostyki. */
+      /** "path: message", for diagnostics. */
       errors: string[];
-      /** Unikalne ścieżki błędnych pól, odsyłane Workerowi przy ponownej próbie. */
+      /** Unique invalid paths, sent to the Worker on retry. */
       fields: string[];
     };
 
-/** Zdejmuje ewentualny blok markdown (```json … ```) wokół JSON-a. */
+/** Models sometimes wrap JSON in a markdown code block despite the instructions. */
 function stripCodeFence(content: string): string {
   const trimmed = content.trim();
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
   return match?.[1] ?? trimmed;
 }
 
-/** Parsuje treść odpowiedzi modelu i waliduje ją schematem Zod. */
 export function parseModelResponse(content: string): ParseResult {
   let json: unknown;
   try {

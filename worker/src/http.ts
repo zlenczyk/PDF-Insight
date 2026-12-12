@@ -10,7 +10,7 @@ export type ErrorCode =
   | 'AI_TIMEOUT'
   | 'AI_ERROR';
 
-/** Zwraca origin żądania, jeśli jest na liście dozwolonych (ALLOWED_ORIGINS), inaczej null. */
+/** Exact match only: no prefixes, wildcards or case folding. */
 export function allowedOrigin(origin: string | null, allowedList: string): string | null {
   if (!origin) return null;
   const allowed = allowedList.split(',').map((o) => o.trim());
@@ -32,7 +32,7 @@ export type BodyResult =
   | { ok: true; body: AnalyzeRequest }
   | { ok: false; code: 'BAD_REQUEST' | 'PAYLOAD_TOO_LARGE'; message: string };
 
-/** Parsuje i waliduje body żądania. Komunikaty nie zawierają treści od klienta. */
+/** Error messages never echo client input. */
 export function parseBody(raw: string, maxChars: number): BodyResult {
   let json: unknown;
   try {
@@ -49,8 +49,8 @@ export function parseBody(raw: string, maxChars: number): BodyResult {
 }
 
 /**
- * Wyczerpany dzienny limit darmowych neuronów Workers AI (błąd 4006) to osobny komunikat
- * dla użytkownika („spróbuj jutro”); pozostałe błędy modelu to AI_ERROR.
+ * The exhausted daily free allocation (Workers AI error 4006) gets its own code, so the user sees
+ * "try tomorrow"; other model errors are AI_ERROR.
  */
 export function aiErrorCode(e: unknown): 'DAILY_LIMIT' | 'AI_TIMEOUT' | 'AI_ERROR' {
   const message = e instanceof Error ? e.message : String(e);
@@ -124,7 +124,7 @@ export async function readBody(request: Request, maxBytes: number): Promise<stri
   return new TextDecoder().decode(bytes);
 }
 
-/** Odrzuca obietnicę po `ms` milisekundach błędem AI_TIMEOUT. */
+/** The model call itself keeps running after the timeout; only the response is abandoned. */
 export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {

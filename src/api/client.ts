@@ -1,6 +1,6 @@
 const API_URL: string = import.meta.env.VITE_API_URL ?? '';
 
-/** Limit po stronie klienta; Worker ma własny timeout wywołania modelu. */
+/** Slightly above the Worker's model timeout (40 s), so the Worker's error arrives first. */
 const REQUEST_TIMEOUT_MS = 45_000;
 
 export class ApiError extends Error {
@@ -15,10 +15,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Wysyła tekst dokumentu do Workera i zwraca surową treść odpowiedzi modelu.
- * `retryFields` to ścieżki pól, które nie przeszły walidacji w poprzedniej odpowiedzi.
- */
 export async function requestAnalysis(text: string, retryFields?: string[]): Promise<string> {
   if (!API_URL) throw new ApiError('CONFIG', 0);
 

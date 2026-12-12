@@ -1,23 +1,21 @@
 import { z } from 'zod';
 import { countSentences } from './sentences';
 
-/** Pełna data kalendarzowa YYYY-MM-DD (ISO 8601). */
 const isoDate = z.iso.date();
 
 export const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
 
 /**
- * Łagodna kontrola długości podsumowania: brief wymaga 3–5 zdań, co egzekwuje prompt.
- * Zod odrzuca tylko wyraźne odstępstwa, bo liczenie zdań jest przybliżone,
- * a zbyt ostra reguła wywoływałaby niepotrzebne ponowne próby.
+ * Lenient summary length check: the brief asks for 3–5 sentences, which the prompt enforces.
+ * Sentence counting is approximate, so only clear outliers are rejected to avoid needless retries.
  */
 const SUMMARY_MIN_SENTENCES = 2;
 const SUMMARY_MAX_SENTENCES = 7;
 
 /**
- * Górne limity list. Czas odpowiedzi zależy głównie od liczby generowanych tokenów,
- * a dekodowanie ograniczone schematem (maxItems) pilnuje limitów już w trakcie generowania.
- * Brief nie ogranicza list; limity są decyzją projektową dla wymogu < 30 s (opis w README).
+ * Upper list limits. Response time depends mostly on the number of generated tokens, and
+ * schema-constrained decoding (maxItems) enforces the limits during generation. The brief sets no
+ * limits; they are a design decision for the 30 s target (see README).
  */
 export const LIMITS = {
   keyPoints: 7,
@@ -30,8 +28,8 @@ export const LIMITS = {
 } as const;
 
 /**
- * Lista przycinana do limitu przed walidacją: nadmiarowe pozycje nie powodują odrzucenia
- * odpowiedzi ani ponownej próby. W JSON Schema dla modelu zostaje maxItems (schemat wyjściowy potoku).
+ * Trims a list to its limit before validation, so extra items never reject an answer. The JSON
+ * Schema for the model keeps maxItems (it is generated from the output side of the pipe).
  */
 function limitedArray<T extends z.ZodType>(item: T, max: number, min = 0) {
   const array = z.array(item).max(max);
@@ -42,12 +40,12 @@ function limitedArray<T extends z.ZodType>(item: T, max: number, min = 0) {
 }
 
 /**
- * Część wyniku, którą zwraca model. Pola fileName, pages i pagesWithoutText uzupełnia
- * klient, bo model ich nie zna (zasada briefu: „model nie zgaduje”).
+ * The part of the result produced by the model. fileName, pages and pagesWithoutText are added by
+ * the client, since the model cannot know them.
  */
 export const ModelOutputSchema = z.object({
   document: z.object({
-    language: z.string().regex(/^[a-z]{2}$/, 'Kod języka ISO 639-1 (np. "pl")'),
+    language: z.string().regex(/^[a-z]{2}$/, 'ISO 639-1 language code (e.g. "pl")'),
     type: z.enum(DOCUMENT_TYPES),
     title: z.string().min(1).nullable(),
     date: isoDate.nullable(),
@@ -58,7 +56,7 @@ export const ModelOutputSchema = z.object({
     .refine((s) => {
       const n = countSentences(s);
       return n >= SUMMARY_MIN_SENTENCES && n <= SUMMARY_MAX_SENTENCES;
-    }, 'Podsumowanie musi mieć 3–5 zdań'),
+    }, 'The summary must have 3–5 sentences'),
   keyPoints: limitedArray(z.string().min(1), LIMITS.keyPoints, 3),
   entities: z.object({
     organizations: limitedArray(z.string().min(1), LIMITS.organizations),
@@ -67,28 +65,28 @@ export const ModelOutputSchema = z.object({
   amounts: limitedArray(
     z.object({
       value: z.number(),
-      currency: z.string().regex(/^[A-Z]{3}$/, 'Kod waluty ISO 4217 (np. "PLN")'),
+      currency: z.string().regex(/^[A-Z]{3}$/, 'ISO 4217 currency code (e.g. "PLN")'),
       context: z.string(),
     }),
     LIMITS.amounts,
   ),
   dates: limitedArray(z.object({ date: isoDate, context: z.string() }), LIMITS.dates),
   keywords: limitedArray(z.string().min(1), LIMITS.keywords),
-  /** Pole dodatkowe: fragmenty dokumentu wyglądające na instrukcje dla AI (prompt injection). */
+  /** Extra field: fragments of the document that look like instructions for an AI. */
   warnings: limitedArray(z.string().min(1), LIMITS.warnings),
 });
 
-/** Pełny wynik analizy (schemat z sekcji 04 briefu + pola dodatkowe). */
+/** The full result: the schema from the brief plus the extra fields. */
 export const ResultSchema = ModelOutputSchema.extend({
   document: ModelOutputSchema.shape.document.extend({
     fileName: z.string().min(1),
     pages: z.number().int().positive(),
-    /** Pole dodatkowe: numery stron bez warstwy tekstowej (nieprzeanalizowane). */
+    /** Extra field: pages without a text layer, which were not analysed. */
     pagesWithoutText: z.array(z.number().int().positive()),
   }),
 });
 
-/** Wpis historii w localStorage; przy odczycie walidowany, bo dane mogły zostać zmienione. */
+/** Validated on read, because data in localStorage can be edited. */
 export const HistoryEntrySchema = z.object({
   id: z.string().min(1),
   savedAt: z.iso.datetime(),
@@ -102,8 +100,8 @@ export type HistoryEntry = z.infer<typeof HistoryEntrySchema>;
 type JsonNode = { [key: string]: unknown } | unknown[];
 
 /**
- * xgrammar (dekodowanie ograniczone schematem w Workers AI) odrzuca węzeł, który ma
- * jednocześnie "format" i "pattern". Zostawiamy "pattern"; pełną walidację robi Zod.
+ * xgrammar (schema-constrained decoding in Workers AI) rejects a node that has both "format" and
+ * "pattern". "pattern" stays; Zod does the full validation.
  */
 function stripFormatNextToPattern(node: unknown): void {
   if (Array.isArray(node)) {
@@ -115,7 +113,7 @@ function stripFormatNextToPattern(node: unknown): void {
   }
 }
 
-/** JSON Schema przekazywany modelowi w response_format. */
+/** JSON Schema passed to the model in response_format. */
 export function toModelJsonSchema(): JsonNode {
   const schema = z.toJSONSchema(ModelOutputSchema) as Record<string, unknown>;
   delete schema.$schema;

@@ -1,12 +1,12 @@
 import { HistoryEntrySchema, type AnalysisResult, type HistoryEntry } from './schema';
 
-/** Wersja w kluczu: zmiana formatu wpisów nie psuje odczytu starych danych. */
+/** Versioned key: a later format change will not break reading old entries. */
 export const HISTORY_KEY = 'pdf-insight:history:v1';
 export const HISTORY_LIMIT = 10;
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** Pusta pamięć, gdy przeglądarka blokuje localStorage (sam dostęp rzuca wtedy SecurityError). */
+/** Used when the browser blocks localStorage (accessing it then throws a SecurityError). */
 const noStore: Store = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
 function browserStore(): Store {
@@ -17,7 +17,7 @@ function browserStore(): Store {
   }
 }
 
-/** Odczyt historii; uszkodzone albo niepasujące do schematu wpisy są pomijane. */
+/** Entries are validated on read; broken or edited ones are skipped. */
 export function loadHistory(store: Store = browserStore()): HistoryEntry[] {
   let raw: unknown;
   try {
@@ -33,8 +33,8 @@ export function loadHistory(store: Store = browserStore()): HistoryEntry[] {
 }
 
 /**
- * Zapisuje listę. Przy przekroczeniu limitu pamięci (QuotaExceededError) usuwa najstarsze wpisy;
- * jeśli nawet jeden się nie mieści, historia nie jest zapisywana (aplikacja działa dalej).
+ * On QuotaExceededError the oldest entries are dropped; if not even one fits, history is not
+ * saved and the app keeps working.
  */
 function persist(entries: HistoryEntry[], store: Store): HistoryEntry[] {
   for (let n = entries.length; n > 0; n--) {
@@ -42,7 +42,7 @@ function persist(entries: HistoryEntry[], store: Store): HistoryEntry[] {
       store.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, n)));
       return entries.slice(0, n);
     } catch {
-      // Za mało miejsca: próbujemy z mniejszą liczbą wpisów.
+      // Storage full: try again with fewer entries.
     }
   }
   store.removeItem(HISTORY_KEY);

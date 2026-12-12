@@ -18,18 +18,15 @@ import { validateFile } from './lib/validateFile';
 type State =
   | { kind: 'idle' }
   | { kind: 'working'; step: string }
-  /**
-   * seconds: czas analizy; file: plik do OCR stron bez tekstu (brak dla wyniku z historii);
-   * ocrPages: strony odczytane przez OCR.
-   */
+  /** file is kept for on-demand OCR; it is absent for results opened from history. */
   | { kind: 'done'; result: AnalysisResult; seconds?: number; file?: File; ocrPages?: number[] }
-  /** retryFile: plik do ponowienia bez ponownego wyboru (null, gdy ponawianie nie ma sensu). */
+  /** retryFile: retry without choosing the file again; null when a retry cannot help. */
   | { kind: 'error'; message: string; retryFile: File | null };
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [history, setHistory] = useState(() => loadHistory());
-  /** withOcr: rozpoznaj strony bez tekstu (przycisk przy częściowym skanie). */
+  /** withOcr: also recognize pages without a text layer (button shown for partly scanned files). */
   async function analyze(file: File, withOcr = false) {
     const started = performance.now();
     try {
@@ -38,7 +35,7 @@ export default function App() {
       setState({ kind: 'working', step: 'Odczytuję tekst z PDF…' });
       const pageTexts = await extractPageTexts(file);
       const emptyPages = pageTexts.flatMap((text, i) => (hasText(text) ? [] : [i + 1]));
-      // OCR automatycznie tylko dla PDF-a w całości bez tekstu; przy częściowym — na żądanie.
+      // OCR runs automatically only for fully scanned files; for partly scanned ones it is on demand.
       const ocrPages: number[] = [];
       if (emptyPages.length && (withOcr || emptyPages.length === pageTexts.length)) {
         const recognized = await recognizePages(file, emptyPages, (done, total) =>
@@ -54,7 +51,7 @@ export default function App() {
         }
       }
       const extracted = toDocumentText(pageTexts, ocrPages);
-      // Skan bez rozpoznanego tekstu: nie wysyłamy pustego dokumentu do AI.
+      // Never send an empty document to the AI.
       if (extracted.pagesWithoutText.length === extracted.pages) throw new AppError('PDF_NO_TEXT');
       setState({ kind: 'working', step: 'Analizuję dokument z pomocą AI…' });
       const result = await analyzeDocument(

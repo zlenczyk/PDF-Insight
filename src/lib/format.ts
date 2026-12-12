@@ -5,7 +5,7 @@ export function formatDate(isoDate: string): string {
   return dateFormat.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** 184500, "PLN" → "184 500,00 zł". Kwota w nieznanej walucie: liczba + kod. */
+/** 184500, "PLN" → "184 500,00 zł"; an unknown currency code falls back to number + code. */
 export function formatAmount(value: number, currency: string): string {
   try {
     return new Intl.NumberFormat('pl-PL', { style: 'currency', currency }).format(value);

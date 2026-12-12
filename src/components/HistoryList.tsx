@@ -12,7 +12,6 @@ const savedAtFormat = new Intl.DateTimeFormat('pl-PL', {
   timeStyle: 'short',
 });
 
-/** Ostatnie analizy zapisane w tej przeglądarce (localStorage). */
 export function HistoryList({ entries, onOpen, onRemove, onClear }: Props) {
   if (!entries.length) return null;
   return (

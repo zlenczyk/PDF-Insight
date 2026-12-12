@@ -1,26 +1,25 @@
 import type { ModelOutput } from './schema';
 
 /**
- * Do tej długości tekst idzie w jednym wywołaniu. Pomiar: 60 tys. znaków = 23 s,
- * 190 tys. = 27 s (czas zależy od długości odpowiedzi, nie wejścia). Worker przyjmuje do 200 tys.
+ * Up to this length the text goes in one call. Measured: 60k characters took 23 s and 190k took
+ * 27 s, because the time depends on the output length, not the input. The Worker accepts 200k.
  */
 export const SINGLE_CALL_MAX_CHARS = 180_000;
 /**
- * Rozmiar części długiego dokumentu. Równoległe wywołania Workers AI są częściowo kolejkowane
- * (pomiar: 4 części po 100 tys. znaków kończyły się po 16, 28, 30 i 38 s), więc części są
- * mniejsze niż pojedyncze wywołanie, a ich liczba ograniczona, żeby zmieścić się w timeoucie 40 s.
+ * Workers AI partly queues parallel calls (four 100k parts finished after 16, 28, 30 and 38 s),
+ * so parts are smaller than a single call and capped in number to stay within the 40 s timeout.
  */
 export const CHUNK_MAX_CHARS = 100_000;
-/** 3 części + 1 scalenie = 4 żądania; limit 6/min z jednego IP zostawia miejsce na ponowne próby. */
+/** 3 parts + 1 merge call = 4 requests, leaving room for retries within 6 requests per minute. */
 export const MAX_CHUNKS = 3;
 
-/** Dzieli tekst ze znacznikami [page N] na części po granicach stron. */
+/** Splits at page markers, so a page is cut only when it is longer than a part. */
 export function splitIntoChunks(text: string, maxChars = CHUNK_MAX_CHARS): string[] {
   const pages = text.split(/\n\n(?=\[page \d+)/);
   const chunks: string[] = [];
   let current = '';
   for (const page of pages) {
-    // Pojedyncza strona dłuższa niż limit (rzadkie): dzielona na sztywno.
+    // A page longer than a part (rare) is cut into fixed-size pieces.
     const pieces: string[] = [];
     for (let i = 0; i < page.length; i += maxChars) pieces.push(page.slice(i, i + maxChars));
     for (const piece of pieces) {
@@ -35,12 +34,11 @@ export function splitIntoChunks(text: string, maxChars = CHUNK_MAX_CHARS): strin
   return chunks;
 }
 
-/** Nagłówek części, żeby model wiedział, że widzi fragment dokumentu. */
+/** Tells the model that it sees only a fragment of the document. */
 export function withPartHeader(chunk: string, index: number, total: number): string {
   return `[part ${index + 1} of ${total} of a longer document]\n${chunk}`;
 }
 
-/** Tekst do wywołania scalającego: streszczenia i punkty z kolejnych części. */
 export function buildOverviewText(parts: ModelOutput[]): string {
   return parts
     .map((part, i) =>
@@ -71,9 +69,9 @@ function uniqueBy<T>(items: T[], key: (item: T) => string): T[] {
 const lower = (s: string) => s.trim().toLowerCase();
 
 /**
- * Scala wyniki części w kodzie (deterministycznie). Podsumowanie, punkty i słowa kluczowe
- * pochodzą z wywołania scalającego, metadane dokumentu z pierwszej części, która je ma.
- * Kwoty łączy później dedupeAmounts, a nadmiar list przycina schemat.
+ * Deterministic merge: summary, key points and keywords come from the merge call, document
+ * metadata from the first part that has it. Amounts are deduplicated later (dedupeAmounts) and
+ * lists are trimmed by the schema.
  */
 export function mergeOutputs(parts: ModelOutput[], overview: ModelOutput): ModelOutput {
   const [first] = parts;

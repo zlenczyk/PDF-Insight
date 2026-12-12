@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Publiczny adres Workera (np. https://pdf-insight-api.<subdomena>.workers.dev). */
+  /** Public Worker URL; it ends up in the bundle, so it is not a secret. */
   readonly VITE_API_URL?: string;
 }
 

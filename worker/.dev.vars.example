@@ -1,3 +1,3 @@
-# Skopiuj do worker/.dev.vars (plik jest w .gitignore).
-# Originy dozwolone przy lokalnym `npm run worker:dev`: vite dev i vite preview.
+# Copy to worker/.dev.vars (the file is in .gitignore).
+# Origins allowed by the local `npm run worker:dev`: vite dev and vite preview.
 ALLOWED_ORIGINS=http://localhost:5173,http://localhost:4173

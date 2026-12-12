@@ -1,7 +1,7 @@
 import type { AnalysisResult } from '../lib/schema';
 import { formatAmount, formatDate } from '../lib/format';
 
-/** Lista albo informacja o braku danych (brief: brak danych to [] / null, nie zgadywanie). */
+/** Empty lists are shown explicitly: the model returns [] instead of guessing. */
 function List({ items, empty = 'Brak w dokumencie.' }: { items: string[]; empty?: string }) {
   if (!items.length) return <p className="muted">{empty}</p>;
   return (

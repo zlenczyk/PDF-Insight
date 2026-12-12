@@ -1,4 +1,4 @@
-/** Błąd aplikacji z kodem; treść dla użytkownika daje `errorMessage` (messages.ts). */
+/** Carries only a code; the text for the user comes from errorMessage (messages.ts). */
 export class AppError extends Error {
   readonly code: AppErrorCode;
 

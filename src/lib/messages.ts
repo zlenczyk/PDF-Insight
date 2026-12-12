@@ -27,14 +27,14 @@ const MESSAGES: Record<string, string> = {
 
 const FALLBACK = 'Wystąpił nieoczekiwany błąd. Spróbuj ponownie.';
 
-/** Zamienia błąd na komunikat po polsku. Nie pokazuje surowych treści błędów użytkownikowi. */
+/** Raw error details are never shown to the user. */
 export function errorMessage(e: unknown): string {
   if (e instanceof AppError || e instanceof ApiError) return MESSAGES[e.code] ?? FALLBACK;
   if (e instanceof InvalidAiResponseError) return MESSAGES.INVALID_AI_RESPONSE ?? FALLBACK;
   return FALLBACK;
 }
 
-/** Czy ponowienie tego samego pliku ma sens (błędy sieci/AI tak, zły plik nie). */
+/** Retrying the same file helps after network or AI errors, not after file errors or limits. */
 export function isRetryable(e: unknown): boolean {
   if (e instanceof AppError) return false;
   if (e instanceof ApiError)

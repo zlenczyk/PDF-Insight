@@ -1,16 +1,15 @@
 import { pagesLabel } from '../lib/format';
 
 interface Props {
-  /** Strony, które nadal nie mają tekstu (nie zostały przeanalizowane). */
+  /** Pages that still have no text and were not analysed. */
   pages: number[];
-  /** Strony odczytane przez OCR (możliwe błędy rozpoznawania). */
+  /** Pages read by OCR, which may contain recognition errors. */
   ocrPages: number[];
   maxOcrPages: number;
-  /** Ponowna analiza z OCR stron bez tekstu; brak, gdy OCR już był albo nie ma pliku. */
+  /** Absent when OCR has already run or the file is not available (history). */
   onOcr?: () => void;
 }
 
-/** Informacja o stronach bez warstwy tekstowej (np. zeskanowany aneks) i o stronach z OCR. */
 export function PageNotice({ pages, ocrPages, maxOcrPages, onOcr }: Props) {
   if (!pages.length && !ocrPages.length) return null;
   const one = pages.length === 1;

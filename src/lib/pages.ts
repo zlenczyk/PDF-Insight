@@ -1,15 +1,15 @@
-/** Strona z mniejszą liczbą znaków (bez białych) traktowana jest jako pozbawiona tekstu. */
+/** A page with fewer non-whitespace characters is treated as having no text layer. */
 export const MIN_PAGE_CHARS = 20;
-/** Ile linii z góry i z dołu strony sprawdzamy jako możliwy nagłówek/stopkę. */
+/** Lines at the top and bottom of a page checked as a possible header or footer. */
 const EDGE_LINES = 2;
-/** Usuwamy tylko przy co najmniej tylu stronach z tekstem (na krótkich nie ma czego wykrywać). */
+/** Shorter documents have too few pages to tell repeated headers from content. */
 const MIN_PAGES_FOR_STRIP = 3;
 
 export function hasText(pageText: string): boolean {
   return pageText.replace(/\s/g, '').length >= MIN_PAGE_CHARS;
 }
 
-/** Normalizacja do porównań: numery stron i daty różnią się między stronami. */
+/** Page numbers and dates differ between pages, so digits are normalized. */
 function normalize(line: string): string {
   return line.trim().replace(/\d+/g, '#').replace(/\s+/g, ' ').toLowerCase();
 }
@@ -20,9 +20,9 @@ function edgeIndexes(lines: string[]): number[] {
 }
 
 /**
- * Usuwa powtarzane nagłówki i stopki (np. „Strona 3 z 12”): linie z górnych i dolnych
- * 2 wierszy, które po normalizacji cyfr występują na co najmniej połowie stron z tekstem.
- * Pierwsze wystąpienie zostaje, bo nagłówek bywa jedynym miejscem z tytułem lub datą.
+ * Removes repeated headers and footers (e.g. "Strona 3 z 12"): edge lines that, with digits
+ * normalized, appear on at least half of the pages with text. The first occurrence stays, because
+ * a header is sometimes the only place with the title or date.
  */
 export function stripRepeatedLines(pages: string[]): string[] {
   const textPages = pages.filter(hasText);
@@ -55,13 +55,12 @@ export function stripRepeatedLines(pages: string[]): string[] {
 }
 
 export interface DocumentText {
-  /** Tekst ze znacznikami stron [page N]; strony bez tekstu jako [page N - no text layer]. */
+  /** Page markers: [page N], [page N - OCR] or [page N - no text layer]. */
   text: string;
   pages: number;
   pagesWithoutText: number[];
 }
 
-/** Składa tekst dokumentu z tekstów kolejnych stron; strony z OCR dostają osobny znacznik. */
 export function toDocumentText(pages: string[], ocrPages: number[] = []): DocumentText {
   const cleaned = stripRepeatedLines(pages.map((p) => p.trim()));
   const pagesWithoutText: number[] = [];
