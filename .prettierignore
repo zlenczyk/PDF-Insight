@@ -1,0 +1,6 @@
+dist
+docs
+node_modules
+coverage
+worker/.wrangler
+package-lock.json
