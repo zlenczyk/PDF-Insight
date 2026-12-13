@@ -16,7 +16,7 @@ import {
   type ModelOutput,
 } from './schema';
 
-/** The brief: one retry after an invalid AI answer, then an error. */
+/** One retry after an invalid AI answer, then an error: more retries would only add waiting time. */
 const MAX_ATTEMPTS = 2;
 
 export interface DocumentInput {

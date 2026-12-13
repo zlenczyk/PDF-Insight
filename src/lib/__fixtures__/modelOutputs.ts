@@ -1,6 +1,6 @@
 import type { ModelOutput } from '../schema';
 
-/** Expected model output for the recruiters' test file (contract 14/2026), without OCR. */
+/** Expected model output for a 12-page test contract (14/2026), without OCR. */
 export const contractOutput: ModelOutput = {
   document: {
     language: 'pl',

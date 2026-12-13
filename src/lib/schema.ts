@@ -6,7 +6,7 @@ const isoDate = z.iso.date();
 const DOCUMENT_TYPES = ['faktura', 'umowa', 'oferta', 'raport', 'inne'] as const;
 
 /**
- * Lenient summary length check: the brief asks for 3–5 sentences, which the prompt enforces.
+ * Lenient summary length check: the prompt asks for 3–5 sentences.
  * Sentence counting is approximate, so only clear outliers are rejected to avoid needless retries.
  */
 const SUMMARY_MIN_SENTENCES = 2;
@@ -14,8 +14,8 @@ const SUMMARY_MAX_SENTENCES = 7;
 
 /**
  * Upper list limits. Response time depends mostly on the number of generated tokens, and
- * schema-constrained decoding (maxItems) enforces the limits during generation. The brief sets no
- * limits; they are a design decision for the 30 s target (see README).
+ * schema-constrained decoding (maxItems) enforces the limits during generation. They keep a
+ * typical analysis under 30 s (see README).
  */
 export const LIMITS = {
   keyPoints: 7,
@@ -72,16 +72,16 @@ export const ModelOutputSchema = z.object({
   ),
   dates: limitedArray(z.object({ date: isoDate, context: z.string() }), LIMITS.dates),
   keywords: limitedArray(z.string().min(1), LIMITS.keywords),
-  /** Extra field: fragments of the document that look like instructions for an AI. */
+  /** Fragments of the document that look like instructions for an AI. */
   warnings: limitedArray(z.string().min(1), LIMITS.warnings),
 });
 
-/** The full result: the schema from the brief plus the extra fields. */
+/** The full result: the model output plus the fields that only the client knows. */
 export const ResultSchema = ModelOutputSchema.extend({
   document: ModelOutputSchema.shape.document.extend({
     fileName: z.string().min(1),
     pages: z.number().int().positive(),
-    /** Extra field: pages without a text layer, which were not analysed. */
+    /** Pages without a text layer, which were not analysed. */
     pagesWithoutText: z.array(z.number().int().positive()),
   }),
 });
