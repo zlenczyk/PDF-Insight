@@ -19,7 +19,7 @@
     "MAX_TOKENS": "2500",
     "MAX_TEXT_CHARS": "200000",
     // Estimated neurons per client (IPv4 address or IPv6 /64) per UTC day; the account gets 10 000.
-    "DAILY_CLIENT_BUDGET": "5500",
+    "DAILY_CLIENT_BUDGET": "1500",
     // Overridden locally by worker/.dev.vars (see .dev.vars.example).
     "ALLOWED_ORIGINS": "https://zlenczyk.github.io",
   },
