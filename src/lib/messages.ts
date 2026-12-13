@@ -17,7 +17,8 @@ const MESSAGES: Record<string, string> = {
   NETWORK: 'Brak połączenia z serwerem analizy. Sprawdź internet i spróbuj ponownie.',
   CONFIG: 'Aplikacja nie ma skonfigurowanego adresu API.',
   RATE_LIMITED: 'Zbyt wiele analiz w krótkim czasie. Odczekaj minutę i spróbuj ponownie.',
-  DAILY_LIMIT: 'Wyczerpano dzienny limit analiz. Spróbuj ponownie jutro.',
+  DAILY_LIMIT:
+    'Wyczerpano dzienny limit analiz. Limit odnawia się w nocy (ok. 1:00–2:00 czasu polskiego), spróbuj ponownie jutro.',
   PAYLOAD_TOO_LARGE: 'Dokument zawiera za dużo tekstu do analizy.',
   AI_TIMEOUT: 'Model AI nie odpowiedział na czas. Spróbuj ponownie.',
   AI_ERROR: 'Usługa AI zwróciła błąd. Spróbuj ponownie za chwilę.',
