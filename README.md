@@ -1,107 +1,111 @@
 # PDF Insight
 
-Aplikacja webowa, która wczytuje plik PDF, tworzy krótkie podsumowanie i zamienia treść w uporządkowane dane JSON.
+[![CI & Deploy](https://github.com/zlenczyk/PDF-Insight/actions/workflows/deploy.yml/badge.svg)](https://github.com/zlenczyk/PDF-Insight/actions/workflows/deploy.yml)
 
-**Demo:** https://zlenczyk.github.io/PDF-Insight/
+Upload a PDF and get a short summary plus structured data: document type, key points, organisations and people, amounts, dates and keywords. The model's answer is validated against a schema before it is shown, and it can be downloaded as JSON.
 
-## Jak to działa
+**Live demo:** https://zlenczyk.github.io/PDF-Insight/ (the interface is in Polish)
 
+The PDF is read in the browser, and only the extracted text is sent to a Cloudflare Worker, which calls an LLM on Workers AI. The project has no API key at all: the Worker reaches the model through a platform binding.
+
+## Features
+
+- Drag and drop or file picker. File type, PDF signature and size (max. 10 MB) are checked before anything is read.
+- Result view with summary, key points, entities, amounts and dates, plus a JSON preview and download.
+- Flags fragments of the document that try to instruct an AI (prompt injection) and does not follow them.
+- OCR for scanned pages, in the browser. It runs automatically for fully scanned files and on request when only some pages are scans.
+- Long documents are split by pages, analysed in parallel and merged.
+- The last 10 analyses are kept in `localStorage` and validated again when read.
+- Loading, error (with retry) and empty states. Works with the keyboard; the layout works from 360 px wide.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (GitHub Pages)"]
+    PDF[PDF] --> Extract["pdf.js, OCR if needed"]
+    Validate["Zod validation, 1 retry"] --> View[Result and JSON]
+  end
+  subgraph Cloudflare
+    Worker["Worker: CORS, limits, prompt"] --> AI["Workers AI: Gemma 4 26B"]
+  end
+  Extract -- "text with page markers" --> Worker
+  AI -- "JSON constrained by the schema" --> Worker
+  Worker -- "raw model output" --> Validate
 ```
-Przeglądarka (React, GitHub Pages)            Cloudflare Worker                 Workers AI
-PDF → pdf.js → tekst ze znacznikami stron ──▶  CORS, limity, prompt, schemat ──▶  Gemma 4 26B
-wynik ◀── walidacja Zod (+1 ponowna próba) ◀── surowa odpowiedź modelu      ◀──  JSON wg schematu
-```
 
-## Funkcje
+## Key decisions
 
-- Wybór pliku przyciskiem albo przeciągnięciem; walidacja przed wysłaniem czegokolwiek.
-- Widok wyniku: podsumowanie, punkty, organizacje i osoby, tabela kwot, daty, słowa kluczowe, ostrzeżenia o instrukcjach dla AI ukrytych w dokumencie, informacja o stronach bez tekstu.
-- Podgląd JSON i pobranie pliku `<nazwa>.insight.json`.
-- Stany: postęp (z informacją o ponownej próbie), błąd z przyciskiem „Spróbuj ponownie” bez ponownego wyboru pliku, stan pusty. Komunikaty po polsku.
-- Historia 10 ostatnich analiz w `localStorage` (tylko w tej przeglądarce): otwieranie, usuwanie wpisu, czyszczenie. Przy odczycie każdy wpis jest walidowany schematem; uszkodzone są pomijane, a przy braku miejsca usuwane są najstarsze.
-- Układ od 360 px, obsługa klawiaturą, widoczny focus. Treść z modelu jest renderowana jako tekst (bez `dangerouslySetInnerHTML`).
+- **Workers AI through a binding instead of an external API.** There is no key that could leak into the bundle or the git history. Cloudflare does not train models on this data. When the free allocation (10,000 neurons a day, about 90 analyses of a 12-page contract) runs out, the API returns an error rather than a bill.
+- **Model chosen by measurement.** I compared Gemma 4 26B and Llama 3.3 70B, with three runs per test file. Gemma passed every check, while Llama missed most amounts and dates in the longer document. Thinking mode is off because with it one analysis took over 90 s.
+- **One Zod schema** ([`src/lib/schema.ts`](src/lib/schema.ts)) is the source of the TypeScript types, the result validation, the Worker's request validation and the JSON Schema for constrained decoding (`response_format: json_schema`).
+- **Validate before showing, retry once.** If the answer fails validation, the browser retries once and sends only the paths of the failing fields (e.g. `dates.3.date`). The Worker writes the correction message itself, so no free text from the client reaches the prompt. `fileName`, `pages` and `pagesWithoutText` come from the browser, not from the model.
+- **Response time depends on output length, not input length.** 60k characters took 23 s and 190k took 27 s. So the model returns compact JSON, lists have upper limits chosen by importance (e.g. 15 amounts, 12 dates), and extra items are trimmed in code instead of causing a retry. This cut a 12-page contract from 26–49 s to 11–29 s.
+- **PDF parsing in the browser.** The file never leaves the device, and the Worker's free plan only has 10 ms of CPU per request. Scans are detected before any API call. Repeated headers and footers are kept only at their first occurrence, so the title in a header is not lost.
+- **Long documents.** Up to 180k characters go in a single call. Longer text is split at page boundaries into at most 3 parts of 100k, analysed in parallel; lists are merged and deduplicated in code, and a short extra call writes the overall summary.
+- **Everything served from our own origin.** pdf.js, the OCR engine and its language data come from pinned npm packages. They are bundled, or copied in at build time, so the Content Security Policy allows only `'self'` scripts and no CDN.
 
-## Decyzje
+## Security
 
-- **Workers AI przez binding zamiast zewnętrznego API.** Brief zakłada klucz API w sekretach backendu; tutaj klucza w ogóle nie ma, bo Worker woła model przez binding `AI` na koncie Cloudflare. Nie ma więc klucza, który mógłby trafić do frontendu albo historii gita. Cloudflare nie używa danych do trenowania modeli. Darmowy przydział (10 000 neuronów dziennie) wystarcza na ok. 90 analiz 12-stronicowej umowy, a po wyczerpaniu API zwraca błąd, nie rachunek.
-- **Model `@cf/google/gemma-4-26b-a4b-it`** wybrany po pomiarach (Gemma vs Llama 3.3 70B, po 3 powtórzenia na plik): Gemma przeszła wszystkie sprawdzenia, Llama pomijała większość kwot i dat z dłuższego dokumentu. Rozumowanie modelu jest wyłączone (`enable_thinking: false`), bo z nim analiza trwała ponad 90 s.
-- **Jeden schemat Zod** (`src/lib/schema.ts`) jest źródłem typów, walidacji i JSON Schema przekazywanego modelowi (`response_format: json_schema`, dekodowanie ograniczone schematem). Z JSON Schema usuwane jest `format` obok `pattern`, bo silnik Workers AI nie przyjmuje obu naraz.
-- **Walidacja przed wyświetleniem i 1 ponowna próba.** Gdy odpowiedź nie przechodzi walidacji, aplikacja raz ponawia zapytanie, podając ścieżki błędnych pól (np. `dates.3.date`), potem pokazuje komunikat błędu. Pola `fileName`, `pages` i `pagesWithoutText` uzupełnia przeglądarka, nie model.
-- **Ochrona publicznego Workera.** Klucza nie ma, ale endpoint jest publiczny, więc Worker:
-  - przyjmuje tylko origin z listy (`ALLOWED_ORIGINS`, CORS także przy błędach);
-  - ma limity żądań: 6 na minutę z jednego klienta i 30 na minutę łącznie (binding Rate Limiting); klientem jest adres IPv4 albo pula IPv6 /64, żeby nie dało się obejść limitu zmianą adresu;
-  - ma dzienny budżet na klienta (Durable Object `UsageBudget`): szacowany koszt każdego wywołania (ok. 70–670 neuronów) jest rezerwowany przed wywołaniem modelu, maks. 1 500 neuronów dziennie, czyli ok. 10 analiz umowy albo jedna analiza najdłuższego dokumentu (ok. 1 190). Bez tego jeden skrypt z podrobionym nagłówkiem `Origin` wyczerpałby dzienny przydział konta (10 000) w ok. 3 minuty;
-  - wymaga `application/json`, przerywa odczyt za dużego body (także bez `Content-Length`), sprawdza body (Zod, nieznane pola odrzucane);
-  - ma timeout wywołania modelu (40 s).
+The Worker is a public endpoint without authentication, so it relies on several layers of protection:
 
-  Wyczerpany dzienny limit neuronów zwraca osobny kod `DAILY_LIMIT`. Przy ponownej próbie z przeglądarki przychodzą tylko ścieżki pól istniejących w schemacie (np. `dates.3.date`); wiadomość dla modelu składa Worker, więc do promptu nie trafia swobodny tekst spoza dokumentu.
+- an exact origin allow-list;
+- rate limits per client and in total;
+- a daily cost budget per client, kept in a Durable Object;
+- strict request validation;
+- a fixed prompt with schema-constrained output.
 
-- **PDF czytany w przeglądarce (pdf.js, ładowany dopiero przy pierwszym pliku).** Plik nie opuszcza przeglądarki, do API trafia tylko tekst. Przed odczytem aplikacja sprawdza rozszerzenie, typ MIME, rozmiar (maks. 10 MB) i nagłówek `%PDF-x.y`. Strony z mniej niż 20 znakami tekstu są oznaczane jako „bez warstwy tekstowej”. Skan bez tekstu nie jest wysyłany do AI. Powtarzane nagłówki i stopki stron (np. „Strona 3 z 12”) zostają tylko przy pierwszym wystąpieniu: mniej tokenów, a tytuł i data z nagłówka nie giną.
-- **Długie dokumenty.** Pomiar pokazał, że czas zależy od długości odpowiedzi, a nie wejścia (60 tys. znaków: 23 s, 190 tys.: 27 s). Dlatego tekst do 180 tys. znaków idzie w jednym wywołaniu. Dłuższy jest dzielony po granicach stron na maks. 3 części po 100 tys. znaków, analizowane równolegle. Listy są scalane w kodzie (bez duplikatów), a podsumowanie całości daje krótkie wywołanie na streszczeniach części. Równoległe wywołania Workers AI są częściowo kolejkowane, więc taka analiza trwa ok. 40–50 s. Dokument powyżej ok. 300 tys. znaków jest odrzucany z komunikatem.
-- **Content-Security-Policy** (tag `<meta>` w `index.html`, bo GitHub Pages nie pozwala ustawiać nagłówków): `default-src 'none'`, skrypty tylko z własnej domeny (bez inline i bez `unsafe-eval`; `wasm-unsafe-eval` potrzebny silnikowi OCR i pdf.js), połączenia tylko z własną domeną i adresem Workera (wstawianym z `VITE_API_URL` przy buildzie), workery tylko z własnej domeny. Ograniczenie tagu `<meta>`: nie obsługuje `frame-ancestors`. Serwer deweloperski Vite działa bez CSP (wstrzykuje skrypty inline).
-- **OCR skanów (tesseract.js, w przeglądarce).** PDF w całości bez warstwy tekstowej jest rozpoznawany automatycznie; gdy tekstu brakuje tylko na części stron, wynik ma przycisk „Rozpoznaj tekst ze skanu (OCR)”, który powtarza analizę z rozpoznanym tekstem (maks. 10 stron). tesseract.js jest ładowany dynamicznie dopiero przy OCR. Silnik WASM, worker i dane języków (`pol`, `eng`, ok. 10 MB przy pierwszym użyciu) są serwowane z własnej domeny (`/PDF-Insight/ocr/`), bez CDN: skrypt `scripts/copy-ocr-assets.mjs` kopiuje je przy `dev` i `build` z przypiętych pakietów npm (wersje i sumy kontrolne w `package-lock.json`), więc nie trafiają do repozytorium. Strony z OCR mają w tekście znacznik `[page N - OCR]`, a prompt każe brać z nich tylko czytelne wartości. Pomiar: ok. 1,5 s na stronę; skan faktury z analizą 10,5 s.
-- **Pola dodatkowe** (brief pozwala dodawać pola): `warnings` (fragmenty dokumentu wyglądające na instrukcje dla AI) i `document.pagesWithoutText` (strony bez warstwy tekstowej).
-- **Czas odpowiedzi.** Czas zależy głównie od długości odpowiedzi modelu. Dlatego model zwraca zwarty JSON, listy mają górne limity (np. maks. 15 kwot i 12 dat, wybierane według ważności), a konteksty są krótkie. Nadmiarowe pozycje kod przycina przed walidacją, więc nie powodują odrzucenia odpowiedzi. Na 12-stronicowej umowie skróciło to czas z 26–49 s do 11–29 s.
+The browser validates every result and renders it only as text, and the page has a CSP. Four prompt injection documents were tested against production, and the model followed none of them. The threat model, the mitigations and the remaining risks are described in [SECURITY.md](SECURITY.md).
 
-## Uruchomienie lokalne
+## Known limitations
 
-Wymagania: Node.js 22.19+ (CI używa Node 24), konto Cloudflare (darmowe) do uruchomienia Workera z modelem.
+- **Distributed abuse:** many addresses together could still use up the daily allocation and switch the demo off until 00:00 UTC. Each client can spend at most 1,500 estimated neurons a day, so this needs at least 7 addresses. Human verification (e.g. Turnstile) would close the gap.
+- **Response time:** usually 10–30 s. A retry, or a document long enough to be split (40–50 s), can take longer. Documents over about 300k characters are rejected.
+- **Truncated lists:** list limits mean that a very long document may not have every value in the result.
+- **Prompt injection:** the model can still be influenced in what it writes, and `warnings` reflects the model's own judgement.
+- **OCR:** downloads about 10 MB on first use, covers at most 10 pages and can misread characters. It was checked with a one-off Node script; `npm test` does not cover it.
+- **Heuristics:** header and footer removal and the summary sentence count are approximate.
+
+## Running locally
+
+Requirements: Node.js 22.19+ and a free Cloudflare account (the local Worker calls the real model and uses the account's free allocation).
 
 ```bash
 npm ci
-cp .env.example .env.local                      # VITE_API_URL=http://localhost:8787
-cp worker/.dev.vars.example worker/.dev.vars    # ALLOWED_ORIGINS dla localhost
-npx wrangler login                              # jednorazowo, logowanie w przeglądarce
-npm run worker:dev                              # Worker: http://localhost:8787
-npm run dev                                     # aplikacja: http://localhost:5173/PDF-Insight/
+cp .env.example .env.local                    # VITE_API_URL=http://localhost:8787
+cp worker/.dev.vars.example worker/.dev.vars  # ALLOWED_ORIGINS for localhost
+npx wrangler login                            # once
+npm run worker:dev                            # Worker: http://localhost:8787
+npm run dev                                   # app: http://localhost:5173/PDF-Insight/
 ```
 
-Lokalny Worker korzysta z prawdziwego modelu w Workers AI (zużywa darmowy przydział neuronów konta).
+`npm run lint`, `npm run typecheck` and `npm test` (Vitest, 150 tests) run the same checks as CI. `npm run build` requires `VITE_API_URL`.
 
-| Polecenie           | Co robi                                                                                                                                                                      |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run lint`      | ESLint + Prettier (check)                                                                                                                                                    |
-| `npm run typecheck` | TypeScript strict: aplikacja, konfiguracja, Worker                                                                                                                           |
-| `npm test`          | Vitest: schemat, liczenie zdań, parsowanie i ponowna próba, walidacja pliku, nagłówki stron, chunking, historia, komunikaty, widok wyniku, walidacja żądań i CORS w Workerze |
-| `npm run build`     | build do `dist/` (wymaga `VITE_API_URL`)                                                                                                                                     |
+**Deploy:** GitHub Actions builds the frontend on every push to `main` (lint → typecheck → tests → build → GitHub Pages). The Worker is deployed by hand with `npm run worker:deploy`, before the frontend whenever the API contract changes.
 
-## Zmienne środowiskowe i konfiguracja
+## Configuration
 
-| Nazwa                      | Gdzie                                                | Opis                                                |
-| -------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
-| `VITE_API_URL`             | frontend (`.env.local`, w CI zmienna repozytorium)   | adres Workera; trafia do bundla, więc to nie sekret |
-| `MODEL`                    | `worker/wrangler.jsonc`                              | `@cf/google/gemma-4-26b-a4b-it`                     |
-| `MAX_TOKENS`               | `worker/wrangler.jsonc`                              | limit długości odpowiedzi modelu (2500)             |
-| `MAX_TEXT_CHARS`           | `worker/wrangler.jsonc`                              | maks. długość tekstu w jednym żądaniu (200 000)     |
-| `ALLOWED_ORIGINS`          | `worker/wrangler.jsonc`, lokalnie `worker/.dev.vars` | originy dopuszczone przez CORS, po przecinku        |
-| `AI`, `RL_IP`, `RL_GLOBAL` | `worker/wrangler.jsonc`                              | bindingi: Workers AI i dwa limity żądań             |
+| Name                       | Where                                               | Purpose                                                     |
+| -------------------------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| `VITE_API_URL`             | `.env.local`; a repository variable in CI           | Worker URL. It ends up in the bundle, so it is not a secret |
+| `MODEL`                    | `worker/wrangler.jsonc`                             | `@cf/google/gemma-4-26b-a4b-it`                             |
+| `MAX_TOKENS`               | `worker/wrangler.jsonc`                             | Maximum length of the model's answer (2500)                 |
+| `MAX_TEXT_CHARS`           | `worker/wrangler.jsonc`                             | Maximum text length per request (200,000)                   |
+| `DAILY_CLIENT_BUDGET`      | `worker/wrangler.jsonc`                             | Estimated neurons per client per UTC day (1500)             |
+| `ALLOWED_ORIGINS`          | `worker/wrangler.jsonc`; locally `worker/.dev.vars` | Comma-separated origins allowed by CORS                     |
+| `AI`, `RL_IP`, `RL_GLOBAL` | `worker/wrangler.jsonc`                             | Bindings: Workers AI and two rate limits                    |
 
-W repozytorium nie ma sekretów; `.env*` i `.dev.vars*` są w `.gitignore` (poza plikami `*.example`).
+There are no secrets in the repository. `.env*` and `.dev.vars*` are git-ignored, except the `*.example` files.
 
-## Deploy
-
-- **Frontend:** GitHub Actions (`.github/workflows/deploy.yml`) przy każdym pushu do `main`: lint → typecheck → testy → build → GitHub Pages. Wymaga zmiennej repozytorium `VITE_API_URL` i źródła Pages ustawionego na „GitHub Actions”.
-- **Worker:** ręcznie, `npm run worker:deploy` (po `wrangler login`). Gdy zmienia się kontrakt API, Worker jest wdrażany przed frontendem.
-
-## Struktura
+## Project structure
 
 ```
-src/components/   widoki: wybór pliku, wynik, JSON, informacja o stronach, historia
-src/lib/          schemat Zod, odczyt PDF i OCR, analiza z ponowną próbą i chunkingiem, historia, komunikaty
-src/api/          klient HTTP Workera
-worker/src/       Worker: CORS, limity, walidacja żądania, prompt, wywołanie modelu
+src/components/   UI: file picker, result view, JSON preview, page notice, history
+src/lib/          schema, PDF reading and OCR, analysis with retry and chunking, history, messages
+src/api/          HTTP client for the Worker
+worker/src/       Worker: CORS, limits, daily budget, request validation, prompt, model call
 ```
 
-## Znane ograniczenia
+## Built with AI
 
-- **CORS nie chroni przed klientami spoza przeglądarki.** Ktoś może wysłać żądanie z podrobionym nagłówkiem `Origin` (np. curlem). Przed nadużyciem chronią wtedy limity żądań i twardy dzienny limit darmowych neuronów, który nie generuje kosztów. Dozwolony origin `https://zlenczyk.github.io` jest wspólny dla wszystkich stron GitHub Pages tego konta.
-- **Worker odpowiada też po `http://`** (bez przekierowania na `https://`). Frontend używa wyłącznie `https://`, a w żądaniu nie ma sekretów, więc ryzyko jest niskie; dotyczyłoby tylko źle skonfigurowanego klienta.
-- **Atak z wielu adresów może zużyć dzienny limit.** Budżet jest liczony na klienta (IP albo pulę IPv6 /64), więc rozproszony atak (wiele adresów, botnet) może wyczerpać dzienny przydział konta (10 000 neuronów) i wyłączyć demo do 00:00 UTC. Pełną ochronę dałaby weryfikacja człowieka (Cloudflare Turnstile), której demo nie ma.
-- **Limity żądań są przybliżone:** Cloudflare liczy je osobno w każdej lokalizacji i z opóźnieniem. Budżet dzienny na klienta chroni przed jednym atakującym, ale nie przed wieloma adresami naraz (np. botnet); pełną ochronę dałaby dopiero weryfikacja człowieka (Cloudflare Turnstile), czego demo nie ma.
-- **Dzienny limit:** 10 000 neuronów to ok. 90 analiz 12-stronicowej umowy dziennie. Jeden klient (IP albo pula IPv6 /64) może zużyć maks. 1 500 szacowanych neuronów dziennie (ok. 10 analiz umowy), więc do wyczerpania przydziału konta potrzeba co najmniej 7 adresów. Po wyczerpaniu aplikacja pokazuje komunikat, a limit odnawia się o 00:00 UTC.
-- **Czas odpowiedzi:** typowo 10–30 s, ale czas Workers AI się waha. Ponowna próba po błędnej odpowiedzi albo dokument dłuższy niż 180 tys. znaków (analiza w częściach, ok. 40–50 s) mogą przekroczyć 30 s. Dokumenty powyżej ok. 300 tys. znaków są odrzucane.
-- **Prompt injection:** treść dokumentu jest oddzielona od instrukcji, model ma zakaz wykonywania poleceń z dokumentu, wynik przechodzi walidację schematem, a UI pokazuje go jako tekst. Model może jednak ulec dobrze ukrytej instrukcji, a `warnings` to ocena modelu, nie gwarancja.
-- **Listy mają limity** (np. 15 kwot, 12 dat, 10 słów kluczowych). W bardzo długich dokumentach nie wszystkie wartości trafią do wyniku.
-- **Liczba zdań podsumowania** jest liczona heurystycznie. Prompt wymaga 3–5 zdań, a walidacja odrzuca dopiero wynik poza zakresem 2–7, żeby błędne liczenie skrótów (np. „sp. z o.o.”) nie wywoływało ponownych prób.
-- **OCR:** wymaga pobrania ok. 10 MB z własnej domeny przy pierwszym użyciu (potem dane są w cache przeglądarki), obejmuje maks. 10 stron i może mylić znaki (wynik ma ostrzeżenie). OCR nie ma testów w `npm test`; rozpoznawanie i analiza zostały sprawdzone jednorazowym skryptem w Node (render pdf.js, tesseract.js, Worker).
-- **Usuwanie nagłówków i stopek** to heurystyka (linie powtarzające się na brzegach co najmniej połowy stron), więc w nietypowych dokumentach może zostawić albo usunąć za dużo.
+I built this with Claude Code. [AI_LOG.md](AI_LOG.md) describes how I worked with it and where it got things wrong.
