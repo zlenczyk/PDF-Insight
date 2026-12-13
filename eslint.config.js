@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist', 'docs', 'coverage', 'worker/.wrangler', 'node_modules'] },
+  { ignores: ['dist', 'public/ocr', 'docs', 'coverage', 'worker/.wrangler', 'node_modules'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.strict],
@@ -29,7 +29,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'scripts/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   prettier,

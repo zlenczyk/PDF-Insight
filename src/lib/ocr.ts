@@ -7,8 +7,8 @@ export const MAX_OCR_PAGES = 10;
 const OCR_LANGUAGES = ['pol', 'eng'];
 
 /**
- * tesseract.js is loaded only when OCR is needed. It downloads the WASM engine and language data
- * from the jsDelivr CDN, in versions pinned to the installed package.
+ * tesseract.js is loaded only when OCR is needed. Absolute URLs and workerBlobURL: false keep the
+ * worker a plain same-origin script, so the CSP needs neither a CDN nor blob: for scripts.
  */
 export async function recognizePages(
   file: File,
@@ -17,7 +17,14 @@ export async function recognizePages(
 ): Promise<Map<number, string>> {
   const pages = pageNumbers.slice(0, MAX_OCR_PAGES);
   const { createWorker } = await import('tesseract.js');
-  const worker = await createWorker(OCR_LANGUAGES);
+  // Engine and language data come from this origin (see scripts/copy-ocr-assets.mjs).
+  const OCR_BASE = new URL(`${import.meta.env.BASE_URL}ocr/`, location.href).href;
+  const worker = await createWorker(OCR_LANGUAGES, undefined, {
+    workerPath: `${OCR_BASE}worker.min.js`,
+    corePath: `${OCR_BASE}core`,
+    langPath: `${OCR_BASE}lang`,
+    workerBlobURL: false,
+  });
   try {
     return await withPdf(file, async (pdf) => {
       const texts = new Map<number, string>();

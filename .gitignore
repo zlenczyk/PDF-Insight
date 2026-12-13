@@ -11,3 +11,6 @@ dist/
 
 # Wrangler local state
 .wrangler/
+
+# OCR files copied from node_modules by scripts/copy-ocr-assets.mjs
+public/ocr/

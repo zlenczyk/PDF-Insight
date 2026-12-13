@@ -4,3 +4,4 @@ node_modules
 coverage
 worker/.wrangler
 package-lock.json
+public/ocr

@@ -7,7 +7,9 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "predev": "node scripts/copy-ocr-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p worker/tsconfig.json",
@@ -27,6 +29,8 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261210.1",
     "@eslint/js": "^10.0.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/pol": "1.0.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
